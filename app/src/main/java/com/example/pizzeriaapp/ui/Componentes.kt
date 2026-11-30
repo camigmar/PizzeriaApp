@@ -49,6 +49,17 @@ fun TituloPantalla(texto: String, modifier: Modifier = Modifier) {
     )
 }
 
+// Texto corto bajo la barra superior, cuando la barra ya muestra el nombre de la pantalla
+@Composable
+fun SubtituloPantalla(texto: String, modifier: Modifier = Modifier) {
+    Text(
+        text = texto,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier
+    )
+}
+
 // Botón píldora con el color primario
 @Composable
 fun BotonPrincipal(texto: String, alPresionar: () -> Unit, modifier: Modifier = Modifier) {

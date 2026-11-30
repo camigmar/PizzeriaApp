@@ -8,8 +8,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
 import androidx.compose.ui.Modifier
 import com.example.pizzeriaapp.ui.Navegacion
 import com.example.pizzeriaapp.ui.PizzeriaViewModel
@@ -22,17 +20,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // El tema es siempre claro: íconos oscuros en las barras del sistema
-        // aunque el teléfono esté en modo oscuro
+        // Arriba la barra es café oscuro: íconos claros en la barra de estado
+        // Abajo el fondo es crema: íconos oscuros en la barra de navegación
+        // (igual aunque el teléfono esté en modo oscuro)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         )
         setContent {
             PizzeriaAppTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Navegacion(viewModel = viewModel, modifier = Modifier.padding(innerPadding))
-                }
+                // El Scaffold con la barra superior está en Navegacion
+                Navegacion(viewModel = viewModel, modifier = Modifier.fillMaxSize())
             }
         }
     }

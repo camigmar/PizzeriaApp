@@ -43,9 +43,9 @@ fun PantallaPedidos(
             .padding(Espacios.pantalla),
         verticalArrangement = Arrangement.spacedBy(Espacios.entreBloques)
     ) {
-        TituloPantalla("Pedidos del día")
+        SubtituloPantalla("Del día de hoy")
 
-        // weight(1f) deja este espacio entre el título y el botón;
+        // weight(1f) deja este espacio entre el subtítulo y el botón;
         // "Cargando..." y la lista comparten el lugar para que no salte al cambiar
         Box(modifier = Modifier.weight(1f)) {
             // Dentro de un Box se usa la versión general de AnimatedVisibility
