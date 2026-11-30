@@ -103,19 +103,17 @@ fun PantallaClientes(
                 }
             }
 
-            // Se desvanece cuando llegan los clientes
+            // Indicador mientras se cargan los clientes; se desvanece cuando llegan
+            // (si ya hay clientes en pantalla no se muestra, para no tapar la lista)
             // Dentro de un Box se usa la versión general de AnimatedVisibility
             // (la de ColumnScope no se puede llamar aquí)
             androidx.compose.animation.AnimatedVisibility(
-                visible = estado.clientes.isEmpty(),
+                visible = estado.cargando && estado.clientes.isEmpty(),
                 enter = Animaciones.entrada(),
-                exit = Animaciones.salida()
+                exit = Animaciones.salida(),
+                modifier = Modifier.align(Alignment.Center)
             ) {
-                Text(
-                    text = "Cargando...",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                IndicadorCarga(mensaje = estado.mensaje)
             }
         }
 

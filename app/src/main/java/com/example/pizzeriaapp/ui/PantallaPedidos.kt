@@ -91,19 +91,17 @@ fun PantallaPedidos(
                 }
             }
 
-            // Se desvanece cuando llegan los pedidos
+            // Indicador mientras se cargan los pedidos; se desvanece cuando llegan
+            // (si ya hay pedidos en pantalla no se muestra, para no tapar la lista)
             // Dentro de un Box se usa la versión general de AnimatedVisibility
             // (la de ColumnScope no se puede llamar aquí)
             androidx.compose.animation.AnimatedVisibility(
-                visible = estado.pedidos.isEmpty(),
+                visible = estado.cargando && estado.pedidos.isEmpty(),
                 enter = Animaciones.entrada(),
-                exit = Animaciones.salida()
+                exit = Animaciones.salida(),
+                modifier = Modifier.align(Alignment.Center)
             ) {
-                Text(
-                    text = "Cargando...",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                IndicadorCarga(mensaje = estado.mensaje)
             }
         }
 

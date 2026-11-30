@@ -59,17 +59,19 @@ fun PantallaPrincipal(
             Box(modifier = Modifier.fillMaxWidth()) {
                 // Dentro de un Box se usa la versión general de AnimatedVisibility
                 // (la de ColumnScope no se puede llamar aquí)
+                // Indicador mientras se genera el resumen; se desvanece cuando llega
+                // (si ya hay un resumen en pantalla no se muestra, para no taparlo)
                 androidx.compose.animation.AnimatedVisibility(
-                    visible = estado.resumen == null,
+                    visible = estado.cargando && estado.resumen == null,
                     enter = Animaciones.entrada(),
                     exit = Animaciones.salida()
                 ) {
                     TarjetaPizzeria(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = "Cargando...",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(Espacios.tarjeta)
+                        IndicadorCarga(
+                            mensaje = estado.mensaje,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(Espacios.tarjeta + 8.dp)
                         )
                     }
                 }
