@@ -2,47 +2,59 @@ package com.example.pizzeriaapp.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.example.pizzeriaapp.R
 
-// Solo la fuente del sistema: títulos gruesos y grandes, cuerpo normal con buen interlineado
+// Lilita One: fuente gruesa y redondeada para títulos, números y montos
+// (archivo en res/font/lilita_one.ttf; licencia SIL OFL en licencias/LilitaOne-OFL.txt)
+// Tiene un solo grosor, por eso se usa siempre con FontWeight.Normal
+val LilitaOne = FontFamily(Font(R.font.lilita_one))
+
+// Títulos con Lilita One y cuerpo con la fuente del sistema, con buen interlineado
 val Typography = Typography(
-    // Números destacados del resumen
-    displayMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = 48.sp,
-        lineHeight = 52.sp,
-        letterSpacing = (-0.5).sp
+    // Números de CLIENTES y PEDIDOS
+    displayLarge = TextStyle(
+        fontFamily = LilitaOne,
+        fontWeight = FontWeight.Normal,
+        fontSize = 56.sp,
+        lineHeight = 62.sp
     ),
-    // Título de cada pantalla
+    displayMedium = TextStyle(
+        fontFamily = LilitaOne,
+        fontWeight = FontWeight.Normal,
+        fontSize = 48.sp,
+        lineHeight = 54.sp
+    ),
     headlineMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = 30.sp,
-        lineHeight = 36.sp,
-        letterSpacing = (-0.25).sp
+        fontFamily = LilitaOne,
+        fontWeight = FontWeight.Normal,
+        fontSize = 34.sp,
+        lineHeight = 40.sp
     ),
     headlineSmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
-        lineHeight = 30.sp
+        fontFamily = LilitaOne,
+        fontWeight = FontWeight.Normal,
+        fontSize = 28.sp,
+        lineHeight = 34.sp
     ),
-    // Nombre del último cliente
+    // Título de la barra superior y nombre del último cliente
     titleLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Bold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp
+        fontFamily = LilitaOne,
+        fontWeight = FontWeight.Normal,
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
+        letterSpacing = 0.2.sp
     ),
-    // Título de cada tarjeta (pedido o cliente)
+    // Títulos y montos de las tarjetas (pedidos, clientes y productos)
     titleMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Bold,
-        fontSize = 17.sp,
-        lineHeight = 24.sp
+        fontFamily = LilitaOne,
+        fontWeight = FontWeight.Normal,
+        fontSize = 19.sp,
+        lineHeight = 26.sp,
+        letterSpacing = 0.2.sp
     ),
     bodyLarge = TextStyle(
         fontFamily = FontFamily.Default,
@@ -66,7 +78,7 @@ val Typography = Typography(
         lineHeight = 20.sp,
         letterSpacing = 0.3.sp
     ),
-    // Etiquetas en mayúsculas sobre los datos ("CLIENTES", "PEDIDOS")
+    // Etiquetas en mayúsculas sobre los datos ("HOY", "CLIENTES", "PEDIDOS")
     labelMedium = TextStyle(
         fontFamily = FontFamily.Default,
         fontWeight = FontWeight.Bold,

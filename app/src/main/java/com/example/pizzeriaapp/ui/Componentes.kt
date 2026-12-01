@@ -133,9 +133,9 @@ fun BotonPrincipal(texto: String, alPresionar: () -> Unit, modifier: Modifier = 
         shape = CircleShape,
         modifier = modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .height(56.dp)
     ) {
-        Text(texto)
+        Text(texto, style = MaterialTheme.typography.labelLarge.copy(fontSize = 17.sp))
     }
 }
 
