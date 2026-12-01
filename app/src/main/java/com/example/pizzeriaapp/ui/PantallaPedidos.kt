@@ -94,6 +94,10 @@ fun PantallaPedidos(
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                    EtiquetaEstado(
+                                        estado = pedido.estado,
+                                        modifier = Modifier.padding(top = 6.dp)
+                                    )
                                 }
                                 Text(
                                     text = "Total: ${formatearMonto(pedido.calcularTotal())}",
@@ -104,7 +108,8 @@ fun PantallaPedidos(
                         }
                     }
                 }
-            }        }
+            }
+        }
 
         BotonContorno(texto = "Volver", alPresionar = volver)
     }

@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,15 +56,18 @@ fun PantallaPrincipal(
         ) {
             TituloPantalla("Resumen de la pizzería")
 
-            // Contenedor del resumen: "Cargando..." y los datos ocupan el mismo lugar,
+            // Está dentro del mismo AnimatedVisibility: aparece con el Fade In de la pantalla
+            BloqueBienvenida()
+
+            // Contenedor del resumen: el indicador y los datos ocupan el mismo lugar,
             // así uno se desvanece mientras el otro aparece sin que la pantalla salte
             Box(modifier = Modifier.fillMaxWidth()) {
-                // Dentro de un Box se usa la versión general de AnimatedVisibility
-                // (la de ColumnScope no se puede llamar aquí)
                 // Indicador mientras se genera el resumen; se va rápido cuando llega
                 // (si ya hay un resumen en pantalla no se muestra, para no taparlo)
                 // Va antes que el resumen en el Box, así queda DETRÁS: mientras se desvanece
                 // no lo tapa, y como es más bajo que el resumen no agranda el contenedor
+                // Dentro de un Box se usa la versión general de AnimatedVisibility
+                // (la de ColumnScope no se puede llamar aquí)
                 androidx.compose.animation.AnimatedVisibility(
                     visible = estado.cargando && estado.resumen == null,
                     enter = Animaciones.entrada(),
@@ -97,6 +102,36 @@ fun PantallaPrincipal(
             BotonPrincipal(texto = "Ver pedidos", alPresionar = verPedidos)
             BotonPrincipal(texto = "Ver clientes", alPresionar = verClientes)
         }
+    }
+}
+
+// Bienvenida con fondo tomate suave: una raya corta de acento, el título y una línea de apoyo
+@Composable
+private fun BloqueBienvenida() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.shapes.medium)
+            .padding(Espacios.tarjeta + 4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        // Raya corta en rojo tomate (solo forma, sin imágenes)
+        Box(
+            modifier = Modifier
+                .size(width = 32.dp, height = 4.dp)
+                .background(MaterialTheme.colorScheme.primary, CircleShape)
+        )
+        Text(
+            text = "La mejor pizzería de la ciudad",
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+        Text(
+            text = "Tus pedidos y clientes de hoy, en un solo lugar",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

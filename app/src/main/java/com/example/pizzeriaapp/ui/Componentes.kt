@@ -1,6 +1,8 @@
 package com.example.pizzeriaapp.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -24,6 +26,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.pizzeriaapp.modelo.EstadoPedido
+import com.example.pizzeriaapp.ui.theme.VerdeProfundo
+import com.example.pizzeriaapp.ui.theme.VerdeSuave
 
 // Piezas visuales comunes para que las tres pantallas se vean iguales
 
@@ -95,6 +101,28 @@ fun IndicadorCarga(mensaje: String, modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
+
+// Etiqueta píldora con el estado de un pedido; cada estado tiene su par de colores
+// (fondo suave y texto oscuro del mismo tono, para que se lea bien)
+@Composable
+fun EtiquetaEstado(estado: EstadoPedido, modifier: Modifier = Modifier) {
+    val colores = MaterialTheme.colorScheme
+    val (fondo, texto) = when (estado) {
+        EstadoPedido.EN_PREPARACION -> colores.secondaryContainer to colores.onSecondaryContainer // naranja
+        EstadoPedido.LISTO -> colores.primaryContainer to colores.onPrimaryContainer              // rojo
+        EstadoPedido.EN_CAMINO -> colores.outlineVariant to colores.tertiary                       // café
+        EstadoPedido.ENTREGADO -> VerdeSuave to VerdeProfundo                                      // verde
+    }
+
+    Text(
+        text = estado.texto,
+        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.3.sp),
+        color = texto,
+        modifier = modifier
+            .background(fondo, CircleShape)
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+    )
 }
 
 // Botón píldora con el color primario

@@ -24,3 +24,7 @@ val CremaOscura = Color(0xFFF5EADF)    // superficies secundarias
 val CafeMedio = Color(0xFF6B5446)      // texto secundario (correo, dirección, etiquetas)
 val CafeBorde = Color(0xFF8C7566)      // borde de los botones con contorno
 val RojoError = Color(0xFFB3261E)
+
+// Verde suave y apagado, solo para el estado "Entregado" de los pedidos
+val VerdeSuave = Color(0xFFE4EADA)     // fondo de la etiqueta
+val VerdeProfundo = Color(0xFF34482A)  // texto sobre VerdeSuave
