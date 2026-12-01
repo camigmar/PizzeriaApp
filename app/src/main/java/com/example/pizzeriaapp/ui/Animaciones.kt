@@ -17,4 +17,7 @@ object Animaciones {
 
     // Fade Out: el elemento se desvanece de a poco
     fun salida(): ExitTransition = fadeOut(animationSpec = tween(DURACION_MS))
+
+    // Fade Out corto para el indicador de carga: se va rápido cuando llega el contenido
+    fun salidaRapida(): ExitTransition = fadeOut(animationSpec = tween(200))
 }

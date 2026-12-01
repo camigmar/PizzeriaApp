@@ -46,8 +46,23 @@ fun PantallaPedidos(
         SubtituloPantalla("Del día de hoy")
 
         // weight(1f) deja este espacio entre el subtítulo y el botón;
-        // "Cargando..." y la lista comparten el lugar para que no salte al cambiar
+        // el indicador y la lista comparten el lugar para que no salte al cambiar
         Box(modifier = Modifier.weight(1f)) {
+            // Indicador mientras se cargan los pedidos; se va rápido cuando llegan
+            // (si ya hay pedidos en pantalla no se muestra, para no tapar la lista)
+            // Va primero en el Box para quedar DETRÁS de la lista: mientras se
+            // desvanece no tapa las tarjetas que aparecen ni ocupa espacio propio
+            // Dentro de un Box se usa la versión general de AnimatedVisibility
+            // (la de ColumnScope no se puede llamar aquí)
+            androidx.compose.animation.AnimatedVisibility(
+                visible = estado.cargando && estado.pedidos.isEmpty(),
+                enter = Animaciones.entrada(),
+                exit = Animaciones.salidaRapida(),
+                modifier = Modifier.align(Alignment.Center)
+            ) {
+                IndicadorCarga(mensaje = estado.mensaje)
+            }
+
             // Dentro de un Box se usa la versión general de AnimatedVisibility
             // (la de ColumnScope no se puede llamar aquí)
             androidx.compose.animation.AnimatedVisibility(
@@ -89,21 +104,7 @@ fun PantallaPedidos(
                         }
                     }
                 }
-            }
-
-            // Indicador mientras se cargan los pedidos; se desvanece cuando llegan
-            // (si ya hay pedidos en pantalla no se muestra, para no tapar la lista)
-            // Dentro de un Box se usa la versión general de AnimatedVisibility
-            // (la de ColumnScope no se puede llamar aquí)
-            androidx.compose.animation.AnimatedVisibility(
-                visible = estado.cargando && estado.pedidos.isEmpty(),
-                enter = Animaciones.entrada(),
-                exit = Animaciones.salida(),
-                modifier = Modifier.align(Alignment.Center)
-            ) {
-                IndicadorCarga(mensaje = estado.mensaje)
-            }
-        }
+            }        }
 
         BotonContorno(texto = "Volver", alPresionar = volver)
     }
