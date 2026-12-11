@@ -95,7 +95,7 @@ class PizzeriaRepositorio(private val demoraMs: Long = 2000) {
     // Devuelve false si no existe, si ya se entregó o si ya estaba cancelado
     fun cancelarPedido(id: Long): Boolean {
         return cambiarPedido(id) { pedido ->
-            if (pedido.estado.esPendiente) {
+            if (pedido.estado.admiteCancelar) {
                 pedido.cancelar()
                 true
             } else {

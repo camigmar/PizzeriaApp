@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo de la pizzería: porción de pizza estilizada sobre un círculo crema -->
+<!-- Hecho solo con formas básicas y los colores de la paleta (ui/theme/Color.kt) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+
+    <!-- Fondo: círculo Crema -->
+    <path
+        android:fillColor="#FFFFF8F0"
+        android:pathData="M48,0 A48,48 0 1,1 48,96 A48,48 0 1,1 48,0 Z" />
+
+    <!-- Cuerpo de la porción (queso dorado): NaranjaQuemado -->
+    <path
+        android:fillColor="#FFE8672B"
+        android:pathData="M20,38 Q48,24 76,38 L50.5,82 Q48,86 45.5,82 Z" />
+
+    <!-- Borde de la masa, curvo como el de una pizza: CafeOscuro -->
+    <path
+        android:fillColor="#FF3B2218"
+        android:pathData="M15,32 Q48,12 81,32 Q82,34 80,36 L76,40 Q48,26 20,40 L16,36 Q14,34 15,32 Z" />
+
+    <!-- Pepperoni: RojoTomate -->
+    <path
+        android:fillColor="#FFC62F1E"
+        android:pathData="M38,42 A6,6 0 1,1 38,54 A6,6 0 1,1 38,42 Z" />
+    <path
+        android:fillColor="#FFC62F1E"
+        android:pathData="M58,45 A5,5 0 1,1 58,55 A5,5 0 1,1 58,45 Z" />
+    <path
+        android:fillColor="#FFC62F1E"
+        android:pathData="M48,60 A5,5 0 1,1 48,70 A5,5 0 1,1 48,60 Z" />
+
+    <!-- Brillo pequeño en cada pepperoni: Crema semitransparente -->
+    <path
+        android:fillColor="#66FFF8F0"
+        android:pathData="M36,45 A1.8,1.8 0 1,1 36,48.6 A1.8,1.8 0 1,1 36,45 Z" />
+    <path
+        android:fillColor="#66FFF8F0"
+        android:pathData="M56.5,47.5 A1.5,1.5 0 1,1 56.5,50.5 A1.5,1.5 0 1,1 56.5,47.5 Z" />
+    <path
+        android:fillColor="#66FFF8F0"
+        android:pathData="M46.5,62.5 A1.5,1.5 0 1,1 46.5,65.5 A1.5,1.5 0 1,1 46.5,62.5 Z" />
+</vector>

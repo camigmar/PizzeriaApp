@@ -1,35 +1,55 @@
 package com.example.pizzeriaapp.ui
 
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.pizzeriaapp.util.formatearMonto
+import com.example.pizzeriaapp.modelo.Pedido
 
-// Lista de los pedidos del día con su número y total
+// Lista de los pedidos del día: cliente, estado y acciones para avanzar o cancelar
+// La pantalla solo muestra y avisa; las reglas (qué se puede hacer y cómo) están en el modelo
+// y en el repositorio, y las acciones llegan como lambdas desde Navegacion
 @Composable
 fun PantallaPedidos(
     estado: EstadoPizzeria,
     cargarPedidos: () -> Unit,
+    avanzarEstado: (Long) -> Unit,
+    cancelarPedido: (Long) -> Unit,
     volver: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     // Parte oculta y al abrir la pantalla pasa a visible: la lista aparece con Fade In
     val aparicion = remember { MutableTransitionState(false) }
+
+    // Id del pedido que se quiere cancelar mientras se muestra la confirmación (null: sin diálogo)
+    // rememberSaveable: el diálogo sigue abierto si se gira la pantalla
+    var idACancelar by rememberSaveable { mutableStateOf<Long?>(null) }
 
     // Al abrir la pantalla: se muestra la lista y se piden los pedidos
     LaunchedEffect(Unit) {
@@ -74,39 +94,13 @@ fun PantallaPedidos(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(Espacios.entreTarjetas)
                 ) {
-                    // El número que se muestra es la posición en la lista;
-                    // el id único del pedido sirve de clave para que Compose no confunda las tarjetas
-                    itemsIndexed(estado.pedidos, key = { _, pedido -> pedido.id }) { indice, pedido ->
-                        TarjetaPizzeria(modifier = Modifier.fillMaxWidth()) {
-                            // Número y cliente a la izquierda, total destacado a la derecha
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(Espacios.tarjeta),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Text(text = "Pedido N° ${indice + 1}", style = MaterialTheme.typography.titleMedium)
-                                    Text(
-                                        text = "Cliente: ${pedido.cliente.nombre}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    EtiquetaEstado(
-                                        estado = pedido.estado,
-                                        modifier = Modifier.padding(top = 6.dp)
-                                    )
-                                }
-                                Text(
-                                    text = "Total: ${formatearMonto(pedido.calcularTotal())}",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
+                    // El id único del pedido sirve de clave para que Compose no confunda las tarjetas
+                    items(estado.pedidos, key = { it.id }) { pedido ->
+                        TarjetaPedido(
+                            pedido = pedido,
+                            alAvanzar = { avanzarEstado(pedido.id) },
+                            alCancelar = { idACancelar = pedido.id }
+                        )
                     }
                 }
             }
@@ -114,4 +108,102 @@ fun PantallaPedidos(
 
         BotonContorno(texto = "Volver", alPresionar = volver)
     }
+
+    // Confirmación antes de cancelar: solo al aceptar se llama a cancelarPedido
+    idACancelar?.let { id ->
+        val cliente = estado.pedidos.find { it.id == id }?.cliente?.nombre
+        DialogoCancelar(
+            cliente = cliente,
+            alConfirmar = {
+                cancelarPedido(id)
+                idACancelar = null
+            },
+            alDescartar = { idACancelar = null }
+        )
+    }
+}
+
+// Tarjeta de un pedido: el cliente como título, su estado y los dos botones
+// Cada botón se habilita según lo que permite el estado (admiteAvanzar / admiteCancelar)
+@Composable
+private fun TarjetaPedido(
+    pedido: Pedido,
+    alAvanzar: () -> Unit,
+    alCancelar: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    TarjetaPizzeria(modifier = modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(Espacios.tarjeta),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(text = pedido.cliente.nombre, style = MaterialTheme.typography.titleMedium)
+            EtiquetaEstado(estado = pedido.estado)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(Espacios.entreTarjetas)
+            ) {
+                Button(
+                    onClick = alAvanzar,
+                    enabled = pedido.estado.admiteAvanzar,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                ) {
+                    Text("Avanzar estado", maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = alCancelar,
+                    enabled = pedido.estado.admiteCancelar,
+                    shape = CircleShape,
+                    border = BorderStroke(
+                        1.dp,
+                        if (pedido.estado.admiteCancelar) MaterialTheme.colorScheme.outline
+                        else MaterialTheme.colorScheme.outlineVariant
+                    ),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                ) {
+                    Text("Cancelar", maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+// Diálogo de Material 3 para confirmar la cancelación
+@Composable
+private fun DialogoCancelar(cliente: String?, alConfirmar: () -> Unit, alDescartar: () -> Unit) {
+    val deQuien = if (cliente != null) " de $cliente" else ""
+    AlertDialog(
+        onDismissRequest = alDescartar,
+        title = { Text("¿Cancelar el pedido?") },
+        text = { Text("El pedido$deQuien quedará cancelado y no se podrá volver a activar.") },
+        confirmButton = {
+            TextButton(
+                onClick = alConfirmar,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+            ) {
+                Text("Sí, cancelar")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = alDescartar,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+            ) {
+                Text("No")
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = MaterialTheme.shapes.extraLarge
+    )
 }

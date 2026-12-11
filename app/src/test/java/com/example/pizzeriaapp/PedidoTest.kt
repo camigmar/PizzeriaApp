@@ -253,6 +253,47 @@ class PedidoTest {
         assertTrue(pedidosCompletados(pedidos).isEmpty())
     }
 
+    // ---------- Botones de la lista: qué permite cada estado ----------
+
+    @Test
+    fun soloSePuedeAvanzarSiHayEstadoSiguiente() {
+        assertTrue(EstadoPedido.EN_PREPARACION.admiteAvanzar)
+        assertTrue(EstadoPedido.LISTO.admiteAvanzar)
+        assertTrue(EstadoPedido.EN_CAMINO.admiteAvanzar)
+        assertFalse(EstadoPedido.ENTREGADO.admiteAvanzar)
+        assertFalse(EstadoPedido.CANCELADO.admiteAvanzar)
+    }
+
+    @Test
+    fun soloSePuedeCancelarMientrasSigaPendiente() {
+        assertTrue(EstadoPedido.EN_PREPARACION.admiteCancelar)
+        assertTrue(EstadoPedido.LISTO.admiteCancelar)
+        assertTrue(EstadoPedido.EN_CAMINO.admiteCancelar)
+        assertFalse(EstadoPedido.ENTREGADO.admiteCancelar)
+        assertFalse(EstadoPedido.CANCELADO.admiteCancelar)
+    }
+
+    @Test
+    fun cancelarCoincideConAdmiteCancelarEnTodosLosEstados() {
+        // Para cada estado: se lleva un pedido hasta él y se intenta cancelar
+        for (estado in EstadoPedido.entries) {
+            val pedido = Pedido(maria, listOf(Carta.pepperoni), fecha = enPromocion)
+            if (estado == EstadoPedido.CANCELADO) {
+                pedido.cancelar()
+            } else {
+                while (pedido.estado != estado) pedido.cambiarEstado(pedido.estado.siguiente!!)
+            }
+
+            if (estado.admiteCancelar) {
+                pedido.cancelar()
+                assertEquals(EstadoPedido.CANCELADO, pedido.estado)
+            } else {
+                assertThrows(IllegalStateException::class.java) { pedido.cancelar() }
+                assertEquals(estado, pedido.estado)
+            }
+        }
+    }
+
     // ---------- Id ----------
 
     @Test

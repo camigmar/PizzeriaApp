@@ -28,6 +28,14 @@ enum class EstadoPedido(val texto: String) {
     val esPendiente: Boolean
         get() = !esCompletado && this != CANCELADO
 
+    // Se puede avanzar mientras exista un estado siguiente (no en Entregado ni en Cancelado)
+    val admiteAvanzar: Boolean
+        get() = siguiente != null
+
+    // Se puede cancelar mientras siga pendiente (no en Entregado ni si ya está Cancelado)
+    val admiteCancelar: Boolean
+        get() = esPendiente
+
     // Solo los pedidos que aún se están preparando se pueden combinar con +
     val admiteCombinar: Boolean
         get() = this == EN_PREPARACION

@@ -3,6 +3,7 @@ package com.example.pizzeriaapp.ui
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -26,9 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.pizzeriaapp.R
 import com.example.pizzeriaapp.data.ResumenGeneral
 import com.example.pizzeriaapp.ui.theme.Crema
 import com.example.pizzeriaapp.ui.theme.LilitaOne
@@ -71,6 +75,13 @@ fun PantallaPrincipal(
             ) {
                 // Está dentro del mismo AnimatedVisibility: aparece con el Fade In de la pantalla
                 EncabezadoDestacado()
+
+                // Qué permite hacer la aplicación, en pocas palabras
+                Text(
+                    text = "Gestiona los pedidos del día, consulta a tus clientes y organiza los repartos, todo desde un mismo lugar.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
 
                 // Etiqueta "HOY" pegada a las tarjetas de totales
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -121,13 +132,22 @@ private fun EncabezadoDestacado() {
             drawCircle(color = oscuro, radius = 12.dp.toPx(), center = Offset(ancho - 150.dp.toPx(), 40.dp.toPx()))
         }
 
-        // Textos abajo a la izquierda, en crema
+        // Logo y textos abajo a la izquierda, en crema
+        // El logo va dentro de la misma Column: si el texto crece, el encabezado crece con él
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .padding(Espacios.pantalla + 4.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            // Logo propio (res/drawable/logo_pizzeria.xml): porción de pizza sobre un círculo crema
+            Image(
+                painter = painterResource(R.drawable.logo_pizzeria),
+                contentDescription = "Logo de la pizzería",
+                modifier = Modifier
+                    .padding(bottom = 4.dp)
+                    .size(64.dp)
+            )
             Text(
                 text = "La mejor pizzería de la ciudad",
                 fontFamily = LilitaOne,

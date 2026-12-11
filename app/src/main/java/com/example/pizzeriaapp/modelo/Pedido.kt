@@ -115,7 +115,7 @@ class Pedido(
 
     // Cancela el pedido; uno entregado o ya cancelado no se puede cancelar
     fun cancelar() {
-        check(estado != EstadoPedido.ENTREGADO && estado != EstadoPedido.CANCELADO) {
+        check(estado.admiteCancelar) {
             "El pedido ya está \"$estado\", no se puede cancelar."
         }
         estado = EstadoPedido.CANCELADO

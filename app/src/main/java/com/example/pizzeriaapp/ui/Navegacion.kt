@@ -1,6 +1,9 @@
 package com.example.pizzeriaapp.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Home
@@ -23,8 +26,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -38,6 +43,9 @@ object Rutas {
     const val CLIENTES = "clientes"
     const val PRODUCTOS = "productos"
 }
+
+// Ancho máximo del contenido de las pantallas (en una tablet no se estira todo)
+private val ANCHO_MAXIMO = 600.dp
 
 // Una opción del menú desplegable: texto, ícono y ruta a la que lleva
 private data class OpcionMenu(val texto: String, val icono: ImageVector, val ruta: String)
@@ -76,44 +84,57 @@ fun Navegacion(viewModel: PizzeriaViewModel, modifier: Modifier = Modifier) {
             )
         }
     ) { innerPadding ->
-        // Al navegar (ir o volver) la pantalla que sale se desvanece y la que entra aparece
-        NavHost(
-            navController = navController,
-            startDestination = Rutas.PRINCIPAL,
-            modifier = Modifier.padding(innerPadding),
-            enterTransition = { Animaciones.entrada() },
-            exitTransition = { Animaciones.salida() },
-            popEnterTransition = { Animaciones.entrada() },
-            popExitTransition = { Animaciones.salida() }
+        // En pantallas anchas (tablets) el contenido no pasa de ANCHO_MAXIMO y queda centrado;
+        // en un teléfono ocupa todo el ancho como antes
+        Box(
+            modifier = Modifier
+                .padding(innerPadding)
+                .fillMaxSize(),
+            contentAlignment = Alignment.TopCenter
         ) {
-            composable(Rutas.PRINCIPAL) {
-                PantallaPrincipal(
-                    estado = viewModel.estado,
-                    cargarResumen = viewModel::cargarResumen,
-                    verPedidos = { navController.navigate(Rutas.PEDIDOS) },
-                    verClientes = { navController.navigate(Rutas.CLIENTES) }
-                )
-            }
-            composable(Rutas.PEDIDOS) {
-                PantallaPedidos(
-                    estado = viewModel.estado,
-                    cargarPedidos = viewModel::cargarPedidos,
-                    volver = { navController.popBackStack() }
-                )
-            }
-            composable(Rutas.CLIENTES) {
-                PantallaClientes(
-                    estado = viewModel.estado,
-                    cargarClientes = viewModel::cargarClientes,
-                    volver = { navController.popBackStack() }
-                )
-            }
-            composable(Rutas.PRODUCTOS) {
-                PantallaProductos(
-                    estado = viewModel.estado,
-                    cargarProductos = viewModel::cargarProductos,
-                    volver = { navController.popBackStack() }
-                )
+            // Al navegar (ir o volver) la pantalla que sale se desvanece y la que entra aparece
+            NavHost(
+                navController = navController,
+                startDestination = Rutas.PRINCIPAL,
+                modifier = Modifier
+                    .widthIn(max = ANCHO_MAXIMO)
+                    .fillMaxSize(),
+                enterTransition = { Animaciones.entrada() },
+                exitTransition = { Animaciones.salida() },
+                popEnterTransition = { Animaciones.entrada() },
+                popExitTransition = { Animaciones.salida() }
+            ) {
+                composable(Rutas.PRINCIPAL) {
+                    PantallaPrincipal(
+                        estado = viewModel.estado,
+                        cargarResumen = viewModel::cargarResumen,
+                        verPedidos = { navController.navigate(Rutas.PEDIDOS) },
+                        verClientes = { navController.navigate(Rutas.CLIENTES) }
+                    )
+                }
+                composable(Rutas.PEDIDOS) {
+                    PantallaPedidos(
+                        estado = viewModel.estado,
+                        cargarPedidos = viewModel::cargarPedidos,
+                        avanzarEstado = { id -> viewModel.avanzarEstado(id) },
+                        cancelarPedido = { id -> viewModel.cancelarPedido(id) },
+                        volver = { navController.popBackStack() }
+                    )
+                }
+                composable(Rutas.CLIENTES) {
+                    PantallaClientes(
+                        estado = viewModel.estado,
+                        cargarClientes = viewModel::cargarClientes,
+                        volver = { navController.popBackStack() }
+                    )
+                }
+                composable(Rutas.PRODUCTOS) {
+                    PantallaProductos(
+                        estado = viewModel.estado,
+                        cargarProductos = viewModel::cargarProductos,
+                        volver = { navController.popBackStack() }
+                    )
+                }
             }
         }
     }
