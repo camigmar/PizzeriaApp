@@ -19,19 +19,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.pizzeriaapp.logica.DatosEjemplo
+import com.example.pizzeriaapp.modelo.Categoria
 import com.example.pizzeriaapp.modelo.Producto
 import com.example.pizzeriaapp.util.formatearMonto
 
-// Productos del catálogo (pizzas de Carta y bebidas de Bebidas) con su precio
-// Los datos son fijos, así que no necesita ViewModel ni carga simulada
+// Productos de la carta (pizzas y bebidas) con su precio
+// Se piden al repositorio a través del ViewModel, igual que pedidos y clientes
 @Composable
-fun PantallaProductos(volver: () -> Unit, modifier: Modifier = Modifier) {
+fun PantallaProductos(
+    estado: EstadoPizzeria,
+    cargarProductos: () -> Unit,
+    volver: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     // Parte oculta y al abrir la pantalla pasa a visible: la lista aparece con Fade In
     val aparicion = remember { MutableTransitionState(false) }
 
+    // Al abrir la pantalla: se muestra la lista y se piden los productos
     LaunchedEffect(Unit) {
         aparicion.targetState = true
+        cargarProductos()
     }
 
     Column(
@@ -42,8 +49,22 @@ fun PantallaProductos(volver: () -> Unit, modifier: Modifier = Modifier) {
     ) {
         SubtituloPantalla("Carta y bebidas")
 
-        // weight(1f) deja este espacio entre el subtítulo y el botón
+        // weight(1f) deja este espacio entre el subtítulo y el botón;
+        // el indicador y la lista comparten el lugar para que no salte al cambiar
         Box(modifier = Modifier.weight(1f)) {
+            // Indicador solo si es la primera carga de la app (después salen de la caché)
+            // Va primero en el Box para quedar DETRÁS de la lista
+            // Dentro de un Box se usa la versión general de AnimatedVisibility
+            // (la de ColumnScope no se puede llamar aquí)
+            androidx.compose.animation.AnimatedVisibility(
+                visible = estado.cargando && estado.productos.isEmpty(),
+                enter = Animaciones.entrada(),
+                exit = Animaciones.salidaRapida(),
+                modifier = Modifier.align(Alignment.Center)
+            ) {
+                IndicadorCarga(mensaje = estado.mensaje)
+            }
+
             // Dentro de un Box se usa la versión general de AnimatedVisibility
             // (la de ColumnScope no se puede llamar aquí)
             androidx.compose.animation.AnimatedVisibility(
@@ -55,9 +76,11 @@ fun PantallaProductos(volver: () -> Unit, modifier: Modifier = Modifier) {
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(Espacios.entreTarjetas)
                 ) {
-                    // Las listas de DatosEjemplo se arman con los objects Carta y Bebidas
-                    seccionProductos("PIZZAS", DatosEjemplo.carta)
-                    seccionProductos("BEBIDAS", DatosEjemplo.menuBebidas)
+                    // Sin productos todavía no se muestran las etiquetas de sección
+                    if (estado.productos.isNotEmpty()) {
+                        seccionProductos("PIZZAS", estado.productos.filter { it.categoria == Categoria.PIZZA })
+                        seccionProductos("BEBIDAS", estado.productos.filter { it.categoria == Categoria.BEBIDA })
+                    }
                 }
             }
         }

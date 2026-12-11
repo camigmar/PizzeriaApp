@@ -17,9 +17,9 @@ fun pedidosCompletados(pedidos: List<Pedido>): List<Pedido> {
     return pedidos.filter { it.estado.esCompletado }
 }
 
-// Pedidos pendientes: todos los que aún no se entregan
+// Pedidos pendientes: los que aún no se entregan (los cancelados no cuentan)
 fun pedidosPendientes(pedidos: List<Pedido>): List<Pedido> {
-    return pedidos.filterNot { it.estado.esCompletado }
+    return pedidos.filter { it.estado.esPendiente }
 }
 
 // Resumen final de la jornada con datos reales: pedidos combinados, desestructuración,

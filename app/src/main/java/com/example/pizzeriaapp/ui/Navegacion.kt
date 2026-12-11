@@ -109,7 +109,11 @@ fun Navegacion(viewModel: PizzeriaViewModel, modifier: Modifier = Modifier) {
                 )
             }
             composable(Rutas.PRODUCTOS) {
-                PantallaProductos(volver = { navController.popBackStack() })
+                PantallaProductos(
+                    estado = viewModel.estado,
+                    cargarProductos = viewModel::cargarProductos,
+                    volver = { navController.popBackStack() }
+                )
             }
         }
     }

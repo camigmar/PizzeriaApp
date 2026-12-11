@@ -6,12 +6,27 @@ import com.example.pizzeriaapp.logica.calcularImpuesto
 import com.example.pizzeriaapp.logica.calcularTotal
 import com.example.pizzeriaapp.logica.descuentoPromocion
 import java.time.LocalDate
+import java.util.concurrent.atomic.AtomicLong
 
 // Un pedido de un cliente con los productos que pidió
 // La lista productos tiene UNA entrada por unidad (2 Pepperoni = 2 elementos en la lista)
 // Las notas son opcionales: si no se indican quedan en null
 // La fecha, si no se indica, es la de hoy
-class Pedido(val cliente: Cliente, val productos: List<Producto>, val notas: String? = null, val fecha: LocalDate = LocalDate.now()) {
+// El id se genera solo y es único (va al final para no cambiar los constructores existentes)
+class Pedido(
+    val cliente: Cliente,
+    val productos: List<Producto>,
+    val notas: String? = null,
+    val fecha: LocalDate = LocalDate.now(),
+    val id: Long = nuevoId()
+) {
+
+    companion object {
+        // Contador compartido por todos los pedidos; AtomicLong evita ids repetidos entre hilos
+        private val ultimoId = AtomicLong(0)
+
+        fun nuevoId(): Long = ultimoId.incrementAndGet()
+    }
 
     // Tope para el pedido completo (sumando pizzas y bebidas), no solo por producto
     // Como también se revisa al crear el pedido que devuelve +, aplica a los pedidos combinados
@@ -96,6 +111,23 @@ class Pedido(val cliente: Cliente, val productos: List<Producto>, val notas: Str
         }
 
         estado = nuevoEstado
+    }
+
+    // Cancela el pedido; uno entregado o ya cancelado no se puede cancelar
+    fun cancelar() {
+        check(estado != EstadoPedido.ENTREGADO && estado != EstadoPedido.CANCELADO) {
+            "El pedido ya está \"$estado\", no se puede cancelar."
+        }
+        estado = EstadoPedido.CANCELADO
+    }
+
+    // Copia con el mismo id, los mismos datos y el mismo estado
+    // El repositorio cambia la copia y no el original: así cada versión de la lista
+    // es distinta de la anterior y StateFlow y Compose detectan el cambio
+    fun copiar(): Pedido {
+        val copia = Pedido(cliente, productos, notas, fecha, id)
+        copia.estado = estado
+        return copia
     }
 
     // Desestructuración: val (cliente, productos, total) = pedido

@@ -113,6 +113,7 @@ fun EtiquetaEstado(estado: EstadoPedido, modifier: Modifier = Modifier) {
         EstadoPedido.LISTO -> colores.primaryContainer to colores.onPrimaryContainer              // rojo
         EstadoPedido.EN_CAMINO -> colores.outlineVariant to colores.tertiary                       // café
         EstadoPedido.ENTREGADO -> VerdeSuave to VerdeProfundo                                      // verde
+        EstadoPedido.CANCELADO -> colores.surfaceVariant to colores.onSurfaceVariant               // gris
     }
 
     Text(

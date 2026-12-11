@@ -9,6 +9,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.pizzeriaapp.ui.Navegacion
 import com.example.pizzeriaapp.ui.PizzeriaViewModel
 import com.example.pizzeriaapp.ui.theme.PizzeriaAppTheme
@@ -16,7 +18,12 @@ import com.example.pizzeriaapp.ui.theme.PizzeriaAppTheme
 class MainActivity : ComponentActivity() {
 
     // Un solo ViewModel para toda la app; sobrevive a los giros de pantalla
-    private val viewModel: PizzeriaViewModel by viewModels()
+    // Recibe el repositorio compartido que guarda PizzeriaApp
+    private val viewModel: PizzeriaViewModel by viewModels {
+        viewModelFactory {
+            initializer { PizzeriaViewModel((application as PizzeriaApp).repositorio) }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

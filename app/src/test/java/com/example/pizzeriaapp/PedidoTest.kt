@@ -199,6 +199,88 @@ class PedidoTest {
         assertEquals(listOf(listo, enCamino), pedidosPendientes(pedidos))
     }
 
+    // ---------- Cancelado ----------
+
+    @Test
+    fun canceladoEsFinalNoCompletadoYNoCombinable() {
+        assertNull(EstadoPedido.CANCELADO.siguiente)
+        assertFalse(EstadoPedido.CANCELADO.esCompletado)
+        assertFalse(EstadoPedido.CANCELADO.esPendiente)
+        assertFalse(EstadoPedido.CANCELADO.admiteCombinar)
+        assertEquals("Cancelado", "${EstadoPedido.CANCELADO}")
+    }
+
+    @Test
+    fun cancelarDesdeUnEstadoPendiente() {
+        val pedido = Pedido(maria, listOf(Carta.pepperoni), fecha = enPromocion)
+        pedido.cambiarEstado(EstadoPedido.LISTO)
+
+        pedido.cancelar()
+
+        assertEquals(EstadoPedido.CANCELADO, pedido.estado)
+        assertThrows(IllegalStateException::class.java) { pedido.cambiarEstado(EstadoPedido.EN_CAMINO) }
+        assertThrows(IllegalStateException::class.java) { pedido.cancelar() }
+    }
+
+    @Test
+    fun noSeCancelaUnPedidoEntregado() {
+        val pedido = Pedido(maria, listOf(Carta.pepperoni), fecha = enPromocion)
+        pedido.cambiarEstado(EstadoPedido.LISTO)
+        pedido.cambiarEstado(EstadoPedido.EN_CAMINO)
+        pedido.cambiarEstado(EstadoPedido.ENTREGADO)
+
+        assertThrows(IllegalStateException::class.java) { pedido.cancelar() }
+        assertEquals(EstadoPedido.ENTREGADO, pedido.estado)
+    }
+
+    @Test
+    fun unPedidoCanceladoNoSeCombina() {
+        val pedido1 = Pedido(maria, listOf(Carta.pepperoni), fecha = enPromocion)
+        val pedido2 = Pedido(maria, listOf(Carta.hawaiana), fecha = enPromocion)
+        pedido2.cancelar()
+
+        assertThrows(IllegalArgumentException::class.java) { pedido1 + pedido2 }
+    }
+
+    @Test
+    fun losCanceladosNoSonPendientesNiCompletados() {
+        val pendiente = Pedido(maria, listOf(Carta.pepperoni), fecha = enPromocion)
+        val cancelado = Pedido(juan, listOf(Carta.hawaiana), fecha = enPromocion)
+        cancelado.cancelar()
+
+        val pedidos = listOf(pendiente, cancelado)
+        assertEquals(listOf(pendiente), pedidosPendientes(pedidos))
+        assertTrue(pedidosCompletados(pedidos).isEmpty())
+    }
+
+    // ---------- Id ----------
+
+    @Test
+    fun cadaPedidoRecibeUnIdDistinto() {
+        val pedido1 = Pedido(maria, listOf(Carta.pepperoni))
+        val pedido2 = Pedido(maria, listOf(Carta.pepperoni), "Sin cebolla", enPromocion)
+        val combinado = pedido1 + Pedido(maria, listOf(Carta.hawaiana))
+
+        assertEquals(3, setOf(pedido1.id, pedido2.id, combinado.id).size)
+    }
+
+    @Test
+    fun copiarMantieneIdDatosYEstado() {
+        val pedido = Pedido(maria, listOf(Carta.pepperoni), "Sin cebolla", enPromocion)
+        pedido.cambiarEstado(EstadoPedido.LISTO)
+
+        val copia = pedido.copiar()
+        copia.cambiarEstado(EstadoPedido.EN_CAMINO)
+
+        assertEquals(pedido.id, copia.id)
+        assertEquals(pedido.productos, copia.productos)
+        assertEquals(pedido.notas, copia.notas)
+        assertEquals(pedido.fecha, copia.fecha)
+        assertEquals(EstadoPedido.EN_CAMINO, copia.estado)
+        // El original no cambia
+        assertEquals(EstadoPedido.LISTO, pedido.estado)
+    }
+
     // ---------- Desestructuración ----------
 
     @Test

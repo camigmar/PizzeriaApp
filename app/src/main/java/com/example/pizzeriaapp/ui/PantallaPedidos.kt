@@ -74,8 +74,9 @@ fun PantallaPedidos(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(Espacios.entreTarjetas)
                 ) {
-                    // Los pedidos no tienen número propio: se usa su posición en la lista
-                    itemsIndexed(estado.pedidos) { indice, pedido ->
+                    // El número que se muestra es la posición en la lista;
+                    // el id único del pedido sirve de clave para que Compose no confunda las tarjetas
+                    itemsIndexed(estado.pedidos, key = { _, pedido -> pedido.id }) { indice, pedido ->
                         TarjetaPizzeria(modifier = Modifier.fillMaxWidth()) {
                             // Número y cliente a la izquierda, total destacado a la derecha
                             Row(

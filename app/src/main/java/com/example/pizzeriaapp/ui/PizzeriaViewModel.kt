@@ -9,6 +9,7 @@ import com.example.pizzeriaapp.data.PizzeriaRepositorio
 import com.example.pizzeriaapp.data.ResumenGeneral
 import com.example.pizzeriaapp.modelo.Cliente
 import com.example.pizzeriaapp.modelo.Pedido
+import com.example.pizzeriaapp.modelo.Producto
 import kotlinx.coroutines.launch
 
 // Todo lo que la pantalla necesita mostrar
@@ -17,17 +18,39 @@ data class EstadoPizzeria(
     val mensaje: String = "",
     val resumen: ResumenGeneral? = null,
     val pedidos: List<Pedido> = emptyList(),
-    val clientes: List<Cliente> = emptyList()
+    val clientes: List<Cliente> = emptyList(),
+    val productos: List<Producto> = emptyList()
 )
 
-// Pide los datos al repositorio y guarda el estado; Compose se redibuja cuando cambia
+// Pide los datos al repositorio compartido (el de PizzeriaApp) y guarda el estado;
+// Compose se redibuja cuando cambia
 class PizzeriaViewModel(
-    private val repositorio: PizzeriaRepositorio = PizzeriaRepositorio()
+    private val repositorio: PizzeriaRepositorio
 ) : ViewModel() {
 
     // Solo el ViewModel puede cambiar el estado
     var estado by mutableStateOf(EstadoPizzeria())
         private set
+
+    init {
+        // Cada vez que cambia la lista de pedidos del repositorio (desde aquí o desde otra
+        // parte de la app) se actualizan pedidos, clientes y resumen
+        // Antes de la primera carga no se toca nada: así se sigue viendo el indicador
+        viewModelScope.launch {
+            repositorio.pedidos.collect { pedidos ->
+                if (repositorio.datosEnCache) {
+                    estado = estado.copy(
+                        pedidos = pedidos,
+                        clientes = PizzeriaRepositorio.clientesDe(pedidos),
+                        resumen = PizzeriaRepositorio.resumenDe(pedidos)
+                    )
+                }
+            }
+        }
+    }
+
+    // ---------- Cargas ----------
+    // Solo la primera espera la demora del repositorio; luego los datos salen de la caché
 
     fun cargarResumen() {
         cargar(
@@ -52,6 +75,23 @@ class PizzeriaViewModel(
             guardar = { estado, clientes -> estado.copy(clientes = clientes) }
         )
     }
+
+    fun cargarProductos() {
+        cargar(
+            mensaje = "Cargando productos...",
+            obtener = { repositorio.cargarProductos() },
+            guardar = { estado, productos -> estado.copy(productos = productos) }
+        )
+    }
+
+    // ---------- Cambios en los pedidos ----------
+    // El repositorio actualiza su StateFlow y el collect de init refresca el estado
+
+    fun agregarPedido(pedido: Pedido) = repositorio.agregarPedido(pedido)
+
+    fun avanzarEstado(id: Long): Boolean = repositorio.avanzarEstado(id)
+
+    fun cancelarPedido(id: Long): Boolean = repositorio.cancelarPedido(id)
 
     // Cantidad de cargas en curso: cargando es true mientras haya al menos una
     // (todo corre en el hilo principal, así que no hay problemas al sumar y restar)
