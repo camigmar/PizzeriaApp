@@ -136,6 +136,24 @@ class ViewModelTest {
     }
 
     @Test
+    fun elSeguimientoSeActualizaAlAvanzarUnPedido() = runTest(dispatcher) {
+        val viewModel = PizzeriaViewModel(repositorio)
+        viewModel.cargarSeguimiento()
+        advanceTimeBy(2001)
+        runCurrent()
+
+        assertEquals(4, viewModel.estado.repartidores.size)
+        assertEquals(2, viewModel.estado.asignacion.porRepartidor.sumOf { it.pedidos.size })
+
+        // Juan pasa de "Listo" a "En camino": ahora hay 3 pedidos en camino asignados
+        val juan = viewModel.estado.pedidos.first { it.cliente.nombre == "Juan Pérez" }
+        viewModel.avanzarEstado(juan.id)
+        runCurrent()
+
+        assertEquals(3, viewModel.estado.asignacion.porRepartidor.sumOf { it.pedidos.size })
+    }
+
+    @Test
     fun antesDeLaPrimeraCargaLosCambiosNoSeMuestranTodavia() = runTest(dispatcher) {
         val viewModel = PizzeriaViewModel(repositorio)
         runCurrent()

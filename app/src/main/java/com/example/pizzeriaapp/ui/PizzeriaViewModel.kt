@@ -4,12 +4,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.pizzeriaapp.PizzeriaApp
 import com.example.pizzeriaapp.data.PizzeriaRepositorio
 import com.example.pizzeriaapp.data.ResumenGeneral
+import com.example.pizzeriaapp.logica.AsignacionRepartos
+import com.example.pizzeriaapp.logica.asignarPedidosEnCamino
 import com.example.pizzeriaapp.modelo.Cliente
 import com.example.pizzeriaapp.modelo.Pedido
 import com.example.pizzeriaapp.modelo.Producto
+import com.example.pizzeriaapp.modelo.Repartidor
 import kotlinx.coroutines.launch
 
 // Todo lo que la pantalla necesita mostrar
@@ -19,14 +26,32 @@ data class EstadoPizzeria(
     val resumen: ResumenGeneral? = null,
     val pedidos: List<Pedido> = emptyList(),
     val clientes: List<Cliente> = emptyList(),
-    val productos: List<Producto> = emptyList()
-)
+    val productos: List<Producto> = emptyList(),
+    val repartidores: List<Repartidor> = emptyList()
+) {
+    // Pedidos "En camino" de cada repartidor, según la regla de logica/Repartos.kt
+    // Se calcula la primera vez que se pide y queda guardado en este estado
+    // (con copy() se crea un estado nuevo, que lo vuelve a calcular con los datos nuevos)
+    val asignacion: AsignacionRepartos by lazy { asignarPedidosEnCamino(pedidos, repartidores) }
+}
 
 // Pide los datos al repositorio compartido (el de PizzeriaApp) y guarda el estado;
 // Compose se redibuja cuando cambia
 class PizzeriaViewModel(
     private val repositorio: PizzeriaRepositorio
 ) : ViewModel() {
+
+    companion object {
+        // Factory común para todas las Activities: cada una crea su ViewModel con
+        //     private val viewModel: PizzeriaViewModel by viewModels { PizzeriaViewModel.Factory }
+        // y todas reciben el MISMO repositorio, el que guarda PizzeriaApp
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val aplicacion = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as PizzeriaApp
+                PizzeriaViewModel(aplicacion.repositorio)
+            }
+        }
+    }
 
     // Solo el ViewModel puede cambiar el estado
     var estado by mutableStateOf(EstadoPizzeria())
@@ -73,6 +98,17 @@ class PizzeriaViewModel(
             mensaje = "Cargando clientes...",
             obtener = { repositorio.cargarClientes() },
             guardar = { estado, clientes -> estado.copy(clientes = clientes) }
+        )
+    }
+
+    // El seguimiento necesita los repartidores y también los pedidos (para ver cuáles van en camino)
+    fun cargarSeguimiento() {
+        cargar(
+            mensaje = "Cargando repartidores...",
+            obtener = { repositorio.cargarRepartidores() to repositorio.cargarPedidos() },
+            guardar = { estado, (repartidores, pedidos) ->
+                estado.copy(repartidores = repartidores, pedidos = pedidos)
+            }
         )
     }
 

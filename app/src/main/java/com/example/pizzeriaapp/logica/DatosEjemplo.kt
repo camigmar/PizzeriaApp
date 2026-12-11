@@ -65,11 +65,13 @@ object DatosEjemplo {
         )
 
         // Todos parten "En preparación"; se actualizan los que ya avanzaron
-        // El de Carla pasa primero por "Listo" y luego a "En camino"
+        // Los de Carla y Valentina pasan primero por "Listo" y luego a "En camino"
+        // (así el seguimiento de repartidores tiene pedidos que mostrar)
         pedidos[1].cambiarEstado(EstadoPedido.LISTO)
         pedidos[2].cambiarEstado(EstadoPedido.LISTO)
         pedidos[2].cambiarEstado(EstadoPedido.EN_CAMINO)
         pedidos[4].cambiarEstado(EstadoPedido.LISTO)
+        pedidos[4].cambiarEstado(EstadoPedido.EN_CAMINO)
         return pedidos
     }
 }

@@ -4,6 +4,7 @@ import com.example.pizzeriaapp.logica.DatosEjemplo
 import com.example.pizzeriaapp.modelo.Cliente
 import com.example.pizzeriaapp.modelo.Pedido
 import com.example.pizzeriaapp.modelo.Producto
+import com.example.pizzeriaapp.modelo.Repartidor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -64,6 +65,12 @@ class PizzeriaRepositorio(private val demoraMs: Long = 2000) {
     suspend fun cargarProductos(): List<Producto> {
         esperarCargaInicial()
         return productos
+    }
+
+    // Repartidores del local, en el orden de DatosEjemplo
+    suspend fun cargarRepartidores(): List<Repartidor> {
+        esperarCargaInicial()
+        return DatosEjemplo.repartidores
     }
 
     // Pedido con ese id, o null si no existe

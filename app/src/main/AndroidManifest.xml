@@ -24,6 +24,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Pantallas secundarias: solo se abren desde la app con un intent explícito -->
+        <activity
+            android:name=".PedidosActivity"
+            android:exported="false"
+            android:label="Pedidos"
+            android:theme="@style/Theme.PizzeriaApp" />
+        <activity
+            android:name=".RepartidoresActivity"
+            android:exported="false"
+            android:label="Repartidores"
+            android:theme="@style/Theme.PizzeriaApp" />
     </application>
 
 </manifest>

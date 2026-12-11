@@ -38,13 +38,14 @@ import com.example.pizzeriaapp.ui.theme.Crema
 import com.example.pizzeriaapp.ui.theme.LilitaOne
 import com.example.pizzeriaapp.ui.theme.PizzeriaAppTheme
 
-// Resumen general de la pizzería con accesos a pedidos y clientes
+// Resumen general de la pizzería con accesos a pedidos, clientes y repartidores
 @Composable
 fun PantallaPrincipal(
     estado: EstadoPizzeria,
     cargarResumen: () -> Unit,
     verPedidos: () -> Unit,
     verClientes: () -> Unit,
+    verRepartidores: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     // Parte oculto (false) y al abrir la pantalla pasa a visible (true): eso dispara el Fade In
@@ -98,6 +99,7 @@ fun PantallaPrincipal(
 
                 BotonPrincipal(texto = "Ver pedidos", alPresionar = verPedidos)
                 BotonPrincipal(texto = "Ver clientes", alPresionar = verClientes)
+                BotonPrincipal(texto = "Ver repartidores", alPresionar = verRepartidores)
             }
         }
     }
@@ -260,7 +262,8 @@ fun PantallaPrincipalPreview() {
             estado = EstadoPizzeria(resumen = ResumenGeneral(5, 5, "Valentina Díaz")),
             cargarResumen = {},
             verPedidos = {},
-            verClientes = {}
+            verClientes = {},
+            verRepartidores = {}
         )
     }
 }
