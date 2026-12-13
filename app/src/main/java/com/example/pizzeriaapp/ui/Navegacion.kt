@@ -3,6 +3,7 @@ package com.example.pizzeriaapp.ui
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Menu
@@ -32,7 +33,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 
 // Rutas del NavHost de MainActivity
-// Pedidos y Repartidores no están aquí: son Activities propias (PedidosActivity y RepartidoresActivity)
+// Pedidos, Nuevo pedido y Repartidores no están aquí: son Activities propias
 object Rutas {
     const val PRINCIPAL = "principal"
     const val CLIENTES = "clientes"
@@ -50,11 +51,12 @@ private fun tituloDe(ruta: String?): String = when (ruta) {
 }
 
 // Barra superior y pantallas de MainActivity; todas usan el mismo ViewModel que llega desde ella
-// abrirPedidos y abrirRepartidores los entrega MainActivity: lanzan las otras Activities con un intent
+// abrirPedidos, abrirNuevoPedido y abrirRepartidores los entrega MainActivity: lanzan las otras Activities con un intent
 @Composable
 fun Navegacion(
     viewModel: PizzeriaViewModel,
     abrirPedidos: () -> Unit,
+    abrirNuevoPedido: () -> Unit,
     abrirRepartidores: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -64,11 +66,12 @@ fun Navegacion(
     val entradaActual by navController.currentBackStackEntryAsState()
     val rutaActual = entradaActual?.destination?.route
 
-    // Las opciones dentro del NavHost navegan; Pedidos y Repartidores abren su Activity
+    // Las opciones dentro del NavHost navegan; Pedidos, Nuevo pedido y Repartidores abren su Activity
     val opcionesMenu = listOf(
         OpcionMenu("Inicio", Icons.Default.Home) { navegarDesdeMenu(navController, Rutas.PRINCIPAL) },
         OpcionMenu("Clientes", Icons.Default.Person) { navegarDesdeMenu(navController, Rutas.CLIENTES) },
         OpcionMenu("Pedidos", Icons.Default.ShoppingCart, abrirPedidos),
+        OpcionMenu("Nuevo pedido", Icons.Default.Add, abrirNuevoPedido),
         OpcionMenu("Repartidores", Icons.Default.LocationOn, abrirRepartidores),
         // Versión que se invierte en idiomas de derecha a izquierda (la de Icons.Default está obsoleta)
         OpcionMenu("Productos", Icons.AutoMirrored.Filled.List) { navegarDesdeMenu(navController, Rutas.PRODUCTOS) }
@@ -95,6 +98,7 @@ fun Navegacion(
                         estado = viewModel.estado,
                         cargarResumen = viewModel::cargarResumen,
                         verPedidos = abrirPedidos,
+                        nuevoPedido = abrirNuevoPedido,
                         verClientes = { navController.navigate(Rutas.CLIENTES) },
                         verRepartidores = abrirRepartidores
                     )

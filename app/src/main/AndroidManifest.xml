@@ -35,6 +35,13 @@
             android:exported="false"
             android:label="Repartidores"
             android:theme="@style/Theme.PizzeriaApp" />
+        <!-- adjustResize: con el teclado abierto el formulario se achica y se puede desplazar -->
+        <activity
+            android:name=".NuevoPedidoActivity"
+            android:exported="false"
+            android:label="Nuevo pedido"
+            android:theme="@style/Theme.PizzeriaApp"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 
 </manifest>

@@ -128,9 +128,15 @@ fun EtiquetaEstado(estado: EstadoPedido, modifier: Modifier = Modifier) {
 
 // Botón píldora con el color primario
 @Composable
-fun BotonPrincipal(texto: String, alPresionar: () -> Unit, modifier: Modifier = Modifier) {
+fun BotonPrincipal(
+    texto: String,
+    alPresionar: () -> Unit,
+    modifier: Modifier = Modifier,
+    habilitado: Boolean = true
+) {
     Button(
         onClick = alPresionar,
+        enabled = habilitado,
         shape = CircleShape,
         modifier = modifier
             .fillMaxWidth()

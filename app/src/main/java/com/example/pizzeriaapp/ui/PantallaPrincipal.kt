@@ -44,6 +44,7 @@ fun PantallaPrincipal(
     estado: EstadoPizzeria,
     cargarResumen: () -> Unit,
     verPedidos: () -> Unit,
+    nuevoPedido: () -> Unit,
     verClientes: () -> Unit,
     verRepartidores: () -> Unit,
     modifier: Modifier = Modifier
@@ -97,6 +98,7 @@ fun PantallaPrincipal(
                 // Empuja los botones hacia abajo de la pantalla
                 Spacer(modifier = Modifier.weight(1f))
 
+                BotonPrincipal(texto = "Nuevo pedido", alPresionar = nuevoPedido)
                 BotonPrincipal(texto = "Ver pedidos", alPresionar = verPedidos)
                 BotonPrincipal(texto = "Ver clientes", alPresionar = verClientes)
                 BotonPrincipal(texto = "Ver repartidores", alPresionar = verRepartidores)
@@ -262,6 +264,7 @@ fun PantallaPrincipalPreview() {
             estado = EstadoPizzeria(resumen = ResumenGeneral(5, 5, "Valentina Díaz")),
             cargarResumen = {},
             verPedidos = {},
+            nuevoPedido = {},
             verClientes = {},
             verRepartidores = {}
         )
