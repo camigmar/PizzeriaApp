@@ -8,6 +8,17 @@
     <!-- Android 13+: permiso para mostrar notificaciones; MainActivity lo pide al abrir la app -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Permiso propio para leer PedidosProvider (pedidos con nombres de clientes)
+         protectionLevel "signature": Android solo lo concede a apps firmadas con la MISMA llave
+         que esta app (nuestras propias apps), sin preguntarle al usuario. No se usa "normal"
+         porque cualquier app que lo declare lo recibiría automáticamente, y "dangerous" dejaría
+         la decisión en un diálogo que el usuario podría aceptar sin leer: son datos de clientes -->
+    <permission
+        android:name="com.example.pizzeriaapp.permission.LEER_PEDIDOS"
+        android:description="@string/permiso_leer_pedidos_descripcion"
+        android:label="@string/permiso_leer_pedidos"
+        android:protectionLevel="signature" />
+
     <application
         android:name=".PizzeriaApp"
         android:allowBackup="true"
@@ -80,6 +91,15 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Seguimiento en vivo del estado de los pedidos de la pizzería para avisar cuando un pedido va en camino o fue entregado" />
         </service>
+        <!-- Pedidos para otras apps, de solo lectura: content://com.example.pizzeriaapp.provider/pedidos
+             exported="true" para que otras apps puedan consultarlo, pero solo con LEER_PEDIDOS;
+             grantUriPermissions="false": nadie puede pasar un acceso temporal a quien no tiene el permiso -->
+        <provider
+            android:name=".PedidosProvider"
+            android:authorities="com.example.pizzeriaapp.provider"
+            android:exported="true"
+            android:grantUriPermissions="false"
+            android:readPermission="com.example.pizzeriaapp.permission.LEER_PEDIDOS" />
     </application>
 
 </manifest>

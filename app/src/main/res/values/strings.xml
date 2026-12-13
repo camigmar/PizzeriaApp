@@ -1,3 +1,6 @@
 <resources>
     <string name="app_name">PizzeriaApp</string>
+    <!-- Textos del permiso LEER_PEDIDOS (los ve el sistema en la información de permisos) -->
+    <string name="permiso_leer_pedidos">leer los pedidos de la pizzería</string>
+    <string name="permiso_leer_pedidos_descripcion">Permite leer los pedidos del día: nombre del cliente, estado, productos, total, fecha y notas.</string>
 </resources>

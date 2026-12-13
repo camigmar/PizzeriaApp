@@ -39,6 +39,7 @@ import com.example.pizzeriaapp.modelo.Pedido
 // Lista de los pedidos del día: cliente, estado y acciones para avanzar o cancelar
 // La pantalla solo muestra y avisa; las reglas (qué se puede hacer y cómo) están en el modelo
 // y en el repositorio, y las acciones llegan como lambdas desde PedidosActivity (compartir crea el Intent allí)
+// "Exportar pedidos" también solo avisa: la consulta al provider y el CSV se hacen en la Activity
 @Composable
 fun PantallaPedidos(
     estado: EstadoPizzeria,
@@ -46,6 +47,7 @@ fun PantallaPedidos(
     avanzarEstado: (Long) -> Unit,
     cancelarPedido: (Long) -> Unit,
     compartirPedido: (Pedido) -> Unit,
+    exportarPedidos: () -> Unit,
     volver: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -112,6 +114,13 @@ fun PantallaPedidos(
             }
         }
 
+        // Exportar todos los pedidos en CSV (la Activity hace la consulta y el Intent)
+        // Deshabilitado mientras no hay pedidos que exportar
+        BotonPrincipal(
+            texto = "Exportar pedidos",
+            alPresionar = exportarPedidos,
+            habilitado = estado.pedidos.isNotEmpty()
+        )
         BotonContorno(texto = "Volver", alPresionar = volver)
     }
 
