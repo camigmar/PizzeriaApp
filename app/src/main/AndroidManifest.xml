@@ -2,6 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Servicio en primer plano (NotificacionesService) y su tipo: specialUse (ver más abajo) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Android 13+: permiso para mostrar notificaciones; MainActivity lo pide al abrir la app -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
         android:name=".PizzeriaApp"
         android:allowBackup="true"
@@ -60,6 +66,20 @@
                     android:scheme="pizzeriaapp" />
             </intent-filter>
         </activity>
+        <!-- Seguimiento de pedidos en primer plano: solo lo inicia la app (exported="false") -->
+        <!-- Tipo specialUse: desde Android 14 cada servicio en primer plano debe declarar un tipo.
+             Ningún tipo estándar calza: no es dataSync (no sube ni baja datos de un servidor;
+             además en Android 15 tiene un límite de horas), ni location, mediaPlayback,
+             remoteMessaging o shortService (que dura solo unos minutos). Por eso specialUse,
+             con la property que explica el uso (Google Play la revisa al publicar). -->
+        <service
+            android:name=".NotificacionesService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Seguimiento en vivo del estado de los pedidos de la pizzería para avisar cuando un pedido va en camino o fue entregado" />
+        </service>
     </application>
 
 </manifest>
