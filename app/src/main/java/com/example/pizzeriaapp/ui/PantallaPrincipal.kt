@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.pizzeriaapp.R
 import com.example.pizzeriaapp.data.ResumenGeneral
+import com.example.pizzeriaapp.logica.textoUltimaSincronizacion
 import com.example.pizzeriaapp.ui.theme.Crema
 import com.example.pizzeriaapp.ui.theme.LilitaOne
 import com.example.pizzeriaapp.ui.theme.PizzeriaAppTheme
@@ -93,6 +94,13 @@ fun PantallaPrincipal(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     ContenedorResumen(estado)
+
+                    // Línea discreta con la hora de la última sincronización por Wi-Fi
+                    Text(
+                        text = textoUltimaSincronizacion(estado.ultimaSincronizacion),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
 
                 // Empuja los botones hacia abajo de la pantalla

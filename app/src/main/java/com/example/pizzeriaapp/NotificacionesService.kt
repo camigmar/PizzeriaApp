@@ -1,19 +1,15 @@
 package com.example.pizzeriaapp
 
-import android.Manifest
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
-import android.content.pm.PackageManager
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.pizzeriaapp.logica.AvisoPedido
 import com.example.pizzeriaapp.logica.avisosEntre
@@ -32,21 +28,29 @@ import kotlinx.coroutines.launch
 //   anterior con la actual usando avisosEntre (lógica pura en logica/Avisos.kt)
 // - Publica una notificación por aviso (canal de importancia alta); al tocarla se abre
 //   DetalleEnlaceActivity con el enlace del pedido
+// - Mantiene registrado RedReceiver, que sincroniza los pedidos al conectarse a Wi-Fi
 // Lo inicia MainActivity mientras está en pantalla (Android 12+ no deja iniciarlo desde segundo plano)
 // Si el usuario no dio el permiso POST_NOTIFICATIONS el servicio sigue funcionando, pero no publica avisos
+// Canales y avisos compartidos: Notificaciones.kt
 class NotificacionesService : Service() {
 
     // Scope propio del servicio: se cancela en onDestroy y con él la observación de los pedidos
+    // y las sincronizaciones en curso de RedReceiver
     // SupervisorJob: si algo falla en una corrutina hija, el scope no queda inutilizado
+    // Dispatchers.Default: nada de esto corre en el hilo principal
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     // Corrutina que observa los pedidos; si ya existe no se lanza otra
     private var observacion: Job? = null
 
+    // Receptor de cambios de red, registrado mientras el servicio existe
+    private val redReceiver = RedReceiver(scope)
+
     override fun onCreate() {
         super.onCreate()
         enEjecucion = true
-        crearCanales()
+        crearCanalesNotificacion()
+        registrarRedReceiver()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -70,6 +74,7 @@ class NotificacionesService : Service() {
     }
 
     override fun onDestroy() {
+        unregisterReceiver(redReceiver)
         scope.cancel()
         enEjecucion = false
         super.onDestroy()
@@ -77,6 +82,23 @@ class NotificacionesService : Service() {
 
     // Servicio "iniciado", no "enlazado": nadie se conecta a él
     override fun onBind(intent: Intent?): IBinder? = null
+
+    // ---------- Red ----------
+
+    // RedReceiver se registra AQUÍ, de forma dinámica, y no en el AndroidManifest:
+    // desde Android 8 (API 26) los receivers declarados en el manifest ya no reciben la mayoría
+    // de los broadcasts implícitos del sistema, CONNECTIVITY_ACTION incluido. Registrado desde
+    // el servicio en primer plano, sigue activo con la app en segundo plano y se quita en onDestroy
+    // RECEIVER_NOT_EXPORTED: solo el sistema y esta app pueden enviarle broadcasts, otras apps no
+    // (ContextCompat aplica la misma protección también antes de Android 13)
+    private fun registrarRedReceiver() {
+        // CONNECTIVITY_ACTION está marcado como obsoleto (Android recomienda NetworkCallback),
+        // pero sigue enviándose a los receivers registrados de forma dinámica.
+        // Se suprime solo esa advertencia, solo en esta línea
+        @Suppress("DEPRECATION")
+        val filtro = IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION)
+        ContextCompat.registerReceiver(this, redReceiver, filtro, ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
 
     // ---------- Seguimiento ----------
 
@@ -88,37 +110,19 @@ class NotificacionesService : Service() {
         val repositorio = (application as PizzeriaApp).repositorio
         var anteriores: List<Pedido>? = null
         repositorio.pedidos.collect { actuales ->
-            anteriores?.let { lista -> avisosEntre(lista, actuales).forEach { publicarAviso(it) } }
+            anteriores?.let { lista -> avisosEntre(lista, actuales).forEach { publicarAvisoPedido(it) } }
             anteriores = actuales
         }
     }
 
     // ---------- Notificaciones ----------
 
-    private fun crearCanales() {
-        val canalSeguimiento = NotificationChannel(
-            CANAL_SEGUIMIENTO,
-            "Seguimiento de pedidos",
-            NotificationManager.IMPORTANCE_LOW   // sin sonido: solo indica que el servicio está activo
-        ).apply { description = "Notificación fija mientras se siguen los pedidos" }
-
-        val canalAvisos = NotificationChannel(
-            CANAL_AVISOS,
-            "Avisos de pedidos",
-            NotificationManager.IMPORTANCE_HIGH  // aparece arriba de la pantalla, con sonido
-        ).apply { description = "Avisa cuando un pedido va en camino o llegó" }
-
-        // Crear un canal que ya existe no hace nada, así que se puede llamar cada vez
-        getSystemService(NotificationManager::class.java)
-            .createNotificationChannels(listOf(canalSeguimiento, canalAvisos))
-    }
-
     private fun iniciarPrimerPlano() {
         val notificacion = NotificationCompat.Builder(this, CANAL_SEGUIMIENTO)
             .setSmallIcon(R.drawable.ic_notificacion_pedido)
             .setContentTitle("Seguimiento de pedidos activo")
             .setContentText("Te avisaremos cuando un pedido vaya en camino o llegue")
-            .setContentIntent(abrirApp())
+            .setContentIntent(abrirAppAlTocar())
             .setOngoing(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
@@ -131,35 +135,16 @@ class NotificacionesService : Service() {
         }
     }
 
-    // Publica el aviso solo si se puede; sin permiso no hace nada (y el servicio no se cae)
-    private fun publicarAviso(aviso: AvisoPedido) {
-        if (!puedePublicarAvisos()) return
-
-        val notificacion: Notification = NotificationCompat.Builder(this, CANAL_AVISOS)
-            .setSmallIcon(R.drawable.ic_notificacion_pedido)
-            .setContentTitle(aviso.titulo)
-            .setContentText(aviso.texto)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_STATUS)
-            .setContentIntent(abrirDetalle(aviso.idPedido))
-            .setAutoCancel(true)   // se quita al tocarla
-            .build()
-
-        // Mismo tag e id por pedido: el aviso "llegó" reemplaza al de "va en camino" de ese pedido
-        // El tag separa estos avisos de la notificación fija (que usa su propio id)
-        try {
-            NotificationManagerCompat.from(this).notify(TAG_AVISO, aviso.idPedido.hashCode(), notificacion)
-        } catch (e: SecurityException) {
-            // El permiso se quitó justo entre la revisión y el aviso: se omite este aviso
-        }
-    }
-
-    // POST_NOTIFICATIONS existe desde Android 13 (API 33); antes basta con que estén activadas
-    private fun puedePublicarAvisos(): Boolean {
-        val permisoConcedido = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
-        return permisoConcedido && NotificationManagerCompat.from(this).areNotificationsEnabled()
+    // Mismo tag e id por pedido: el aviso "llegó" reemplaza al de "va en camino" de ese pedido
+    // Sin permiso no se publica (lo revisa publicarAviso)
+    private fun publicarAvisoPedido(aviso: AvisoPedido) {
+        publicarAviso(
+            tag = TAG_AVISO,
+            id = aviso.idPedido.hashCode(),
+            titulo = aviso.titulo,
+            texto = aviso.texto,
+            alTocar = abrirDetalle(aviso.idPedido)
+        )
     }
 
     // Al tocar un aviso: DetalleEnlaceActivity con pizzeriaapp://pedido/<id>
@@ -176,16 +161,7 @@ class NotificacionesService : Service() {
         )
     }
 
-    // Al tocar la notificación fija: vuelve a la app
-    private fun abrirApp(): PendingIntent {
-        val intent = Intent(this, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        return PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-    }
-
     companion object {
-        private const val CANAL_SEGUIMIENTO = "seguimiento_pedidos"
-        private const val CANAL_AVISOS = "avisos_pedidos"
         private const val ID_NOTIFICACION_FIJA = 1
         private const val TAG_AVISO = "aviso_pedido"
 

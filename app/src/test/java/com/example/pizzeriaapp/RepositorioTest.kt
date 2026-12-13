@@ -18,6 +18,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDateTime
 
 // runTest salta el delay(2000) con tiempo virtual, así la prueba no espera de verdad;
 // currentTime dice cuánto tiempo virtual pasó
@@ -198,5 +199,63 @@ class RepositorioTest {
     @Test
     fun cancelarUnIdQueNoExisteDevuelveFalse() {
         assertFalse(repositorio.cancelarPedido(-1))
+    }
+
+    // ---------- Sincronización ----------
+
+    private val horaFija = LocalDateTime.of(2026, 12, 13, 14, 5)
+
+    @Test
+    fun sinSincronizarLaHoraEsNull() {
+        assertNull(PizzeriaRepositorio().ultimaSincronizacion.value)
+    }
+
+    @Test
+    fun sincronizarDevuelveLosPendientesYRegistraLaHora() = runTest {
+        val repo = PizzeriaRepositorio(demoraSincronizacionMs = 1000, reloj = { horaFija })
+        val pendientes = repo.pedidos.value.count { it.estado.esPendiente }
+
+        assertEquals(pendientes, repo.sincronizar())
+        assertEquals(horaFija, repo.ultimaSincronizacion.value)
+        assertEquals(1000L, currentTime)   // la demora simulada, en tiempo virtual
+    }
+
+    @Test
+    fun sincronizarNoCuentaEntregadosNiCancelados() = runTest {
+        val repo = PizzeriaRepositorio(reloj = { horaFija })
+        val total = repo.pedidos.value.size
+        val enCamino = repo.pedidos.value.first { it.estado == EstadoPedido.EN_CAMINO }.id
+        val enPreparacion = repo.pedidos.value.first { it.estado == EstadoPedido.EN_PREPARACION }.id
+
+        assertTrue(repo.avanzarEstado(enCamino))        // -> Entregado
+        assertTrue(repo.cancelarPedido(enPreparacion))  // -> Cancelado
+
+        assertEquals(total - 2, repo.sincronizar())
+    }
+
+    @Test
+    fun sincronizarCuentaLosPedidosNuevos() = runTest {
+        val repo = PizzeriaRepositorio(reloj = { horaFija })
+        val antes = repo.sincronizar()
+        repo.agregarPedido(Pedido(pedro, listOf(Carta.napolitana)))
+        assertEquals(antes + 1, repo.sincronizar())
+    }
+
+    @Test
+    fun cadaSincronizacionActualizaLaHora() = runTest {
+        var hora = horaFija
+        val repo = PizzeriaRepositorio(reloj = { hora })
+        repo.sincronizar()
+        hora = horaFija.plusMinutes(30)
+        repo.sincronizar()
+        assertEquals(LocalDateTime.of(2026, 12, 13, 14, 35), repo.ultimaSincronizacion.value)
+    }
+
+    @Test
+    fun sincronizarNoCambiaLosPedidos() = runTest {
+        val repo = PizzeriaRepositorio(reloj = { horaFija })
+        val antes = repo.pedidos.value
+        repo.sincronizar()
+        assertSame(antes, repo.pedidos.value)
     }
 }

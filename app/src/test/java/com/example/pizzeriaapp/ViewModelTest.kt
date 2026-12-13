@@ -23,6 +23,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.LocalDateTime
 
 // viewModelScope usa el hilo principal; en las pruebas se reemplaza por uno de prueba
 // que controla el tiempo virtual (la primera carga tarda 2000 ms, las demás salen de la caché)
@@ -210,5 +211,19 @@ class ViewModelTest {
         advanceTimeBy(2001)
         runCurrent()
         assertEquals(EstadoPedido.CANCELADO, viewModel.estado.pedidos.first().estado)
+    }
+
+    @Test
+    fun laHoraDeSincronizacionLlegaAlEstado() = runTest(dispatcher) {
+        val hora = LocalDateTime.of(2026, 12, 13, 14, 5)
+        val repo = PizzeriaRepositorio(demoraSincronizacionMs = 0, reloj = { hora })
+        val viewModel = PizzeriaViewModel(repo)
+        runCurrent()
+        assertNull(viewModel.estado.ultimaSincronizacion)
+
+        // Como lo hace RedReceiver al conectarse a Wi-Fi
+        repo.sincronizar()
+        runCurrent()
+        assertEquals(hora, viewModel.estado.ultimaSincronizacion)
     }
 }

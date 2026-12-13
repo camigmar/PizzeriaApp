@@ -18,6 +18,7 @@ import com.example.pizzeriaapp.modelo.Pedido
 import com.example.pizzeriaapp.modelo.Producto
 import com.example.pizzeriaapp.modelo.Repartidor
 import kotlinx.coroutines.launch
+import java.time.LocalDateTime
 
 // Resultado de buscar el pedido que pide un enlace (pantalla de detalle)
 sealed interface DetallePedido {
@@ -35,7 +36,9 @@ data class EstadoPizzeria(
     val clientes: List<Cliente> = emptyList(),
     val productos: List<Producto> = emptyList(),
     val repartidores: List<Repartidor> = emptyList(),
-    val detalle: DetallePedido = DetallePedido.Buscando
+    val detalle: DetallePedido = DetallePedido.Buscando,
+    // Hora de la última sincronización por Wi-Fi (null: todavía no hubo)
+    val ultimaSincronizacion: LocalDateTime? = null
 ) {
     // Pedidos "En camino" de cada repartidor, según la regla de logica/Repartos.kt
     // Se calcula la primera vez que se pide y queda guardado en este estado
@@ -84,6 +87,13 @@ class PizzeriaViewModel(
                         }
                     )
                 }
+            }
+        }
+
+        // La hora de la última sincronización (la registra RedReceiver a través del repositorio)
+        viewModelScope.launch {
+            repositorio.ultimaSincronizacion.collect { hora ->
+                estado = estado.copy(ultimaSincronizacion = hora)
             }
         }
     }

@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.LocalDateTime
 
 // Datos generales para el resumen de la pantalla principal
 data class ResumenGeneral(
@@ -24,7 +25,13 @@ data class ResumenGeneral(
 // Los pedidos viven en memoria en un StateFlow, iniciado con los pedidos de ejemplo
 // La primera carga simula una demora (como si los datos vinieran de internet);
 // después todo sale de la caché en memoria, sin volver a esperar
-class PizzeriaRepositorio(private val demoraMs: Long = 2000) {
+// sincronizar() simula enviar los pedidos pendientes a un servidor (demoraSincronizacionMs) y
+// registra la hora con reloj (en las pruebas se usa un reloj fijo)
+class PizzeriaRepositorio(
+    private val demoraMs: Long = 2000,
+    private val demoraSincronizacionMs: Long = 1000,
+    private val reloj: () -> LocalDateTime = LocalDateTime::now
+) {
 
     // Lista de pedidos: solo el repositorio la cambia, los demás la observan
     private val _pedidos = MutableStateFlow(DatosEjemplo.crearPedidosDelDia())
@@ -40,6 +47,10 @@ class PizzeriaRepositorio(private val demoraMs: Long = 2000) {
     @Volatile
     var datosEnCache = false
         private set
+
+    // Hora de la última sincronización (null: todavía no hubo ninguna)
+    private val _ultimaSincronizacion = MutableStateFlow<LocalDateTime?>(null)
+    val ultimaSincronizacion: StateFlow<LocalDateTime?> = _ultimaSincronizacion.asStateFlow()
 
     // ---------- Lectura ----------
 
@@ -109,6 +120,18 @@ class PizzeriaRepositorio(private val demoraMs: Long = 2000) {
                 false
             }
         }
+    }
+
+    // ---------- Sincronización ----------
+
+    // Sincronización simulada: "envía" los pedidos pendientes (ni entregados ni cancelados),
+    // registra la hora en ultimaSincronizacion y devuelve cuántos pedidos sincronizó
+    // Es suspend por la demora simulada: quien la llame lo hace desde una corrutina, sin bloquear
+    suspend fun sincronizar(): Int {
+        val pendientes = _pedidos.value.count { it.estado.esPendiente }
+        delay(demoraSincronizacionMs)
+        _ultimaSincronizacion.value = reloj()
+        return pendientes
     }
 
     // ---------- Auxiliares ----------

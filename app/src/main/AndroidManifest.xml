@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Android 13+: permiso para mostrar notificaciones; MainActivity lo pide al abrir la app -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Consultar si hay conexión y de qué tipo (RedReceiver sincroniza al conectarse a Wi-Fi) -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- Permiso propio para leer PedidosProvider (pedidos con nombres de clientes)
          protectionLevel "signature": Android solo lo concede a apps firmadas con la MISMA llave
