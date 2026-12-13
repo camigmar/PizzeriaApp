@@ -42,6 +42,24 @@
             android:label="Nuevo pedido"
             android:theme="@style/Theme.PizzeriaApp"
             android:windowSoftInputMode="adjustResize" />
+        <!-- Única Activity exportada: abre el detalle desde enlaces como pizzeriaapp://pedido/3 -->
+        <!-- Probar: adb shell am start -a android.intent.action.VIEW -d "pizzeriaapp://pedido/1" -->
+        <activity
+            android:name=".DetalleEnlaceActivity"
+            android:exported="true"
+            android:label="Detalle del pedido"
+            android:theme="@style/Theme.PizzeriaApp">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:host="pedido"
+                    android:scheme="pizzeriaapp" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>

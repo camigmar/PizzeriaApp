@@ -17,7 +17,13 @@ enum class CampoCliente { NOMBRE, CORREO, TELEFONO, DIRECCION }
 data class EntradaTexto(val valor: String = "", val tocado: Boolean = false)
 
 // Montos del pedido calculados con las funciones existentes de Pedido
-data class TotalesPedido(val subtotal: Double, val descuento: Double, val impuesto: Double, val total: Double)
+data class TotalesPedido(val subtotal: Double, val descuento: Double, val impuesto: Double, val total: Double) {
+    companion object {
+        fun de(pedido: Pedido) = TotalesPedido(
+            pedido.calcularSubtotal(), pedido.calcularDescuento(), pedido.calcularImpuesto(), pedido.calcularTotal()
+        )
+    }
+}
 
 // Estado completo del formulario de nuevo pedido
 // Es inmutable: cada cambio devuelve una copia nueva (así es fácil de probar y Compose detecta el cambio)
@@ -69,9 +75,7 @@ data class FormularioPedido(
 
     // Subtotal, descuento, impuesto y total del pedido actual (null si no hay productos)
     val totales: TotalesPedido?
-        get() = pedidoActual?.let {
-            TotalesPedido(it.calcularSubtotal(), it.calcularDescuento(), it.calcularImpuesto(), it.calcularTotal())
-        }
+        get() = pedidoActual?.let { TotalesPedido.de(it) }
 
     // ---------- Cambios: cada uno devuelve un formulario nuevo ----------
 

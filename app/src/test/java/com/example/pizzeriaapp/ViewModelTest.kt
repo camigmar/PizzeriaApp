@@ -5,6 +5,7 @@ import com.example.pizzeriaapp.modelo.Carta
 import com.example.pizzeriaapp.modelo.Cliente
 import com.example.pizzeriaapp.modelo.EstadoPedido
 import com.example.pizzeriaapp.modelo.Pedido
+import com.example.pizzeriaapp.ui.DetallePedido
 import com.example.pizzeriaapp.ui.PizzeriaViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -151,6 +152,47 @@ class ViewModelTest {
         runCurrent()
 
         assertEquals(3, viewModel.estado.asignacion.porRepartidor.sumOf { it.pedidos.size })
+    }
+
+    // ---------- Detalle desde un enlace ----------
+
+    @Test
+    fun elDetalleEncuentraUnPedidoQueExiste() = runTest(dispatcher) {
+        val viewModel = PizzeriaViewModel(repositorio)
+        val id = repositorio.pedidos.value.first().id
+
+        viewModel.cargarDetalle(id)
+        runCurrent()
+        assertEquals(DetallePedido.Buscando, viewModel.estado.detalle)
+        assertTrue(viewModel.estado.cargando)
+
+        advanceTimeBy(2001)
+        runCurrent()
+        val detalle = viewModel.estado.detalle as DetallePedido.Encontrado
+        assertEquals(id, detalle.pedido.id)
+
+        // Si el pedido cambia, el detalle muestra su versión nueva
+        viewModel.cancelarPedido(id)
+        runCurrent()
+        assertEquals(EstadoPedido.CANCELADO, (viewModel.estado.detalle as DetallePedido.Encontrado).pedido.estado)
+    }
+
+    @Test
+    fun unIdQueNoExisteDaNoEncontrado() = runTest(dispatcher) {
+        val viewModel = PizzeriaViewModel(repositorio)
+        viewModel.cargarDetalle(999_999)
+        advanceTimeBy(2001)
+        runCurrent()
+        assertEquals(DetallePedido.NoEncontrado, viewModel.estado.detalle)
+        assertFalse(viewModel.estado.cargando)
+    }
+
+    @Test
+    fun unEnlaceInvalidoDaNoEncontradoAlInstante() = runTest(dispatcher) {
+        val viewModel = PizzeriaViewModel(repositorio)
+        viewModel.cargarDetalle(null)
+        assertEquals(DetallePedido.NoEncontrado, viewModel.estado.detalle)
+        assertEquals(0, currentTime)
     }
 
     @Test

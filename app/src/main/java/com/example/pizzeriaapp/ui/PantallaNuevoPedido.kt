@@ -301,8 +301,9 @@ private fun FilaProducto(
 }
 
 // Subtotal, descuento e impuesto, y el total destacado en la zona café oscuro
+// (también lo usa el detalle del pedido)
 @Composable
-private fun BloqueTotales(totales: TotalesPedido) {
+fun BloqueTotales(totales: TotalesPedido) {
     TarjetaPizzeria(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(Espacios.tarjeta),

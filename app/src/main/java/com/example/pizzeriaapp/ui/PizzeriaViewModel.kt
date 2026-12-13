@@ -19,6 +19,13 @@ import com.example.pizzeriaapp.modelo.Producto
 import com.example.pizzeriaapp.modelo.Repartidor
 import kotlinx.coroutines.launch
 
+// Resultado de buscar el pedido que pide un enlace (pantalla de detalle)
+sealed interface DetallePedido {
+    data object Buscando : DetallePedido
+    data class Encontrado(val pedido: Pedido) : DetallePedido
+    data object NoEncontrado : DetallePedido
+}
+
 // Todo lo que la pantalla necesita mostrar
 data class EstadoPizzeria(
     val cargando: Boolean = false,
@@ -27,7 +34,8 @@ data class EstadoPizzeria(
     val pedidos: List<Pedido> = emptyList(),
     val clientes: List<Cliente> = emptyList(),
     val productos: List<Producto> = emptyList(),
-    val repartidores: List<Repartidor> = emptyList()
+    val repartidores: List<Repartidor> = emptyList(),
+    val detalle: DetallePedido = DetallePedido.Buscando
 ) {
     // Pedidos "En camino" de cada repartidor, según la regla de logica/Repartos.kt
     // Se calcula la primera vez que se pide y queda guardado en este estado
@@ -67,7 +75,13 @@ class PizzeriaViewModel(
                     estado = estado.copy(
                         pedidos = pedidos,
                         clientes = PizzeriaRepositorio.clientesDe(pedidos),
-                        resumen = PizzeriaRepositorio.resumenDe(pedidos)
+                        resumen = PizzeriaRepositorio.resumenDe(pedidos),
+                        // Si se está mostrando un pedido, se muestra su versión nueva
+                        detalle = when (val detalle = estado.detalle) {
+                            is DetallePedido.Encontrado -> pedidos.find { it.id == detalle.pedido.id }
+                                ?.let { DetallePedido.Encontrado(it) } ?: DetallePedido.NoEncontrado
+                            else -> detalle
+                        }
                     )
                 }
             }
@@ -128,6 +142,29 @@ class PizzeriaViewModel(
     fun avanzarEstado(id: Long): Boolean = repositorio.avanzarEstado(id)
 
     fun cancelarPedido(id: Long): Boolean = repositorio.cancelarPedido(id)
+
+    // ---------- Detalle de un pedido abierto desde un enlace ----------
+
+    // id es lo que se leyó del enlace (null si no era válido)
+    // Se espera la carga inicial como en las demás pantallas y luego se busca con buscarPedido
+    fun cargarDetalle(id: Long?) {
+        if (id == null) {
+            estado = estado.copy(detalle = DetallePedido.NoEncontrado)
+            return
+        }
+        cargar(
+            mensaje = "Buscando el pedido...",
+            obtener = {
+                repositorio.cargarPedidos()
+                repositorio.buscarPedido(id)
+            },
+            guardar = { estado, pedido ->
+                estado.copy(
+                    detalle = if (pedido != null) DetallePedido.Encontrado(pedido) else DetallePedido.NoEncontrado
+                )
+            }
+        )
+    }
 
     // Cantidad de cargas en curso: cargando es true mientras haya al menos una
     // (todo corre en el hilo principal, así que no hay problemas al sumar y restar)

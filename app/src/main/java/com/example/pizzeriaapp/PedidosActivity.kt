@@ -12,6 +12,7 @@ import com.example.pizzeriaapp.ui.theme.PizzeriaAppTheme
 
 // Listado de pedidos del día con sus acciones (avanzar estado y cancelar con confirmación)
 // Usa el mismo repositorio que MainActivity: los cambios se ven también en Inicio al volver
+// Compartir abre el selector del sistema con un Intent implícito (CompartirPedido.kt)
 class PedidosActivity : ComponentActivity() {
 
     private val viewModel: PizzeriaViewModel by viewModels { PizzeriaViewModel.Factory }
@@ -27,6 +28,7 @@ class PedidosActivity : ComponentActivity() {
                         cargarPedidos = viewModel::cargarPedidos,
                         avanzarEstado = { id -> viewModel.avanzarEstado(id) },
                         cancelarPedido = { id -> viewModel.cancelarPedido(id) },
+                        compartirPedido = { pedido -> compartirPedido(pedido) },
                         volver = { finish() }
                     )
                 }

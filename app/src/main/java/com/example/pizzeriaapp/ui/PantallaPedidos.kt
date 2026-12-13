@@ -13,9 +13,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -34,13 +38,14 @@ import com.example.pizzeriaapp.modelo.Pedido
 
 // Lista de los pedidos del día: cliente, estado y acciones para avanzar o cancelar
 // La pantalla solo muestra y avisa; las reglas (qué se puede hacer y cómo) están en el modelo
-// y en el repositorio, y las acciones llegan como lambdas desde Navegacion
+// y en el repositorio, y las acciones llegan como lambdas desde PedidosActivity (compartir crea el Intent allí)
 @Composable
 fun PantallaPedidos(
     estado: EstadoPizzeria,
     cargarPedidos: () -> Unit,
     avanzarEstado: (Long) -> Unit,
     cancelarPedido: (Long) -> Unit,
+    compartirPedido: (Pedido) -> Unit,
     volver: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -99,7 +104,8 @@ fun PantallaPedidos(
                         TarjetaPedido(
                             pedido = pedido,
                             alAvanzar = { avanzarEstado(pedido.id) },
-                            alCancelar = { idACancelar = pedido.id }
+                            alCancelar = { idACancelar = pedido.id },
+                            alCompartir = { compartirPedido(pedido) }
                         )
                     }
                 }
@@ -123,13 +129,14 @@ fun PantallaPedidos(
     }
 }
 
-// Tarjeta de un pedido: el cliente como título, su estado y los dos botones
+// Tarjeta de un pedido: el cliente como título con el botón Compartir, su estado y los dos botones
 // Cada botón se habilita según lo que permite el estado (admiteAvanzar / admiteCancelar)
 @Composable
 private fun TarjetaPedido(
     pedido: Pedido,
     alAvanzar: () -> Unit,
     alCancelar: () -> Unit,
+    alCompartir: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     TarjetaPizzeria(modifier = modifier.fillMaxWidth()) {
@@ -139,7 +146,21 @@ private fun TarjetaPedido(
                 .padding(Espacios.tarjeta),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(text = pedido.cliente.nombre, style = MaterialTheme.typography.titleMedium)
+            // Cliente a la izquierda y el botón Compartir arriba a la derecha
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = pedido.cliente.nombre,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = alCompartir) {
+                    Icon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = "Compartir pedido de ${pedido.cliente.nombre}",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
             EtiquetaEstado(estado = pedido.estado)
 
             Row(
