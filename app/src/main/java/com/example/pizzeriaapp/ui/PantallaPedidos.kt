@@ -33,8 +33,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.pizzeriaapp.modelo.Pedido
+
+// Etiquetas para encontrar la lista y cada tarjeta en las pruebas instrumentadas (no se ven en pantalla)
+const val TAG_LISTA_PEDIDOS = "lista_pedidos"
+
+fun tagPedido(id: Long): String = "pedido_$id"
 
 // Lista de los pedidos del día: cliente, estado y acciones para avanzar o cancelar
 // La pantalla solo muestra y avisa; las reglas (qué se puede hacer y cómo) están en el modelo
@@ -98,7 +104,9 @@ fun PantallaPedidos(
                 exit = Animaciones.salida()
             ) {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag(TAG_LISTA_PEDIDOS),
                     verticalArrangement = Arrangement.spacedBy(Espacios.entreTarjetas)
                 ) {
                     // El id único del pedido sirve de clave para que Compose no confunda las tarjetas
@@ -107,7 +115,8 @@ fun PantallaPedidos(
                             pedido = pedido,
                             alAvanzar = { avanzarEstado(pedido.id) },
                             alCancelar = { idACancelar = pedido.id },
-                            alCompartir = { compartirPedido(pedido) }
+                            alCompartir = { compartirPedido(pedido) },
+                            modifier = Modifier.testTag(tagPedido(pedido.id))
                         )
                     }
                 }
