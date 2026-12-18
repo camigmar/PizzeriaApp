@@ -1,18 +1,23 @@
 package com.example.pizzeriaapp
 
 import com.example.pizzeriaapp.data.PizzeriaRepositorio
+import com.example.pizzeriaapp.logica.DatosEjemplo
+import com.example.pizzeriaapp.logica.ErrorGestion
 import com.example.pizzeriaapp.modelo.Carta
 import com.example.pizzeriaapp.modelo.Cliente
 import com.example.pizzeriaapp.modelo.EstadoPedido
 import com.example.pizzeriaapp.modelo.Pedido
+import com.example.pizzeriaapp.modelo.TamanoPizza
 import com.example.pizzeriaapp.ui.DetallePedido
 import com.example.pizzeriaapp.ui.PizzeriaViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -27,6 +32,7 @@ import java.time.LocalDateTime
 
 // viewModelScope usa el hilo principal; en las pruebas se reemplaza por uno de prueba
 // que controla el tiempo virtual (la primera carga tarda 2000 ms, las demás salen de la caché)
+@OptIn(ExperimentalCoroutinesApi::class)
 class ViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
@@ -225,5 +231,116 @@ class ViewModelTest {
         repo.sincronizar()
         runCurrent()
         assertEquals(hora, viewModel.estado.ultimaSincronizacion)
+    }
+
+    // ---------- Agregar, editar y eliminar (con aviso para el Snackbar) ----------
+
+    // ViewModel con clientes y pedidos ya cargados (pasó la demora inicial)
+    private fun TestScope.viewModelCargado(): PizzeriaViewModel {
+        val viewModel = PizzeriaViewModel(repositorio)
+        viewModel.cargarClientes()
+        viewModel.cargarPedidos()
+        advanceTimeBy(2001)
+        runCurrent()
+        return viewModel
+    }
+
+    @Test
+    fun agregarClienteLlegaALaListaYAvisa() = runTest(dispatcher) {
+        val viewModel = viewModelCargado()
+
+        assertTrue(viewModel.agregarCliente(Cliente("Pedro Lagos", "911112222", "", "Av. Sur 100", "Masa delgada")))
+        runCurrent()
+
+        assertEquals(6, viewModel.estado.clientes.size)
+        assertEquals(6, viewModel.estado.resumen?.totalClientes)
+        assertEquals("Cliente Pedro Lagos agregado", viewModel.estado.aviso?.texto)
+    }
+
+    @Test
+    fun unErrorDelRepositorioLlegaComoAvisoSinCaerse() = runTest(dispatcher) {
+        val viewModel = viewModelCargado()
+
+        // Teléfono de María
+        assertFalse(viewModel.agregarCliente(Cliente("Otra", "987654321", "", "Calle 1")))
+        assertEquals("Ya hay un cliente con ese teléfono: María Soto", viewModel.estado.aviso?.texto)
+
+        // Ids que no existen
+        assertFalse(viewModel.eliminarCliente(-1))
+        assertEquals(ErrorGestion.ClienteNoExiste.mensaje, viewModel.estado.aviso?.texto)
+        assertFalse(viewModel.eliminarPedido(-1))
+        assertEquals(ErrorGestion.PedidoNoExiste.mensaje, viewModel.estado.aviso?.texto)
+        assertFalse(viewModel.editarPedido(Pedido(DatosEjemplo.clienteMaria, listOf(Carta.margarita), id = -1)))
+        assertEquals(ErrorGestion.PedidoNoExiste.mensaje, viewModel.estado.aviso?.texto)
+    }
+
+    @Test
+    fun cadaAvisoTieneSuIdYSeBorraAlMostrarlo() = runTest(dispatcher) {
+        val viewModel = viewModelCargado()
+        viewModel.mostrarAviso("Hola")
+        val primero = viewModel.estado.aviso!!
+        viewModel.mostrarAviso("Hola")
+        val segundo = viewModel.estado.aviso!!
+        assertTrue(primero.id != segundo.id)
+
+        // Un aviso viejo no borra el nuevo
+        viewModel.avisoMostrado(primero.id)
+        assertEquals(segundo, viewModel.estado.aviso)
+        viewModel.avisoMostrado(segundo.id)
+        assertNull(viewModel.estado.aviso)
+    }
+
+    @Test
+    fun editarYEliminarClienteSeReflejanEnElEstado() = runTest(dispatcher) {
+        val viewModel = viewModelCargado()
+        val juan = viewModel.estado.clientes.first { it.nombre == "Juan Pérez" }
+
+        assertTrue(viewModel.editarCliente(Cliente("Juan Pablo", juan.contacto, juan.correo, juan.direccion, "", juan.id)))
+        runCurrent()
+        assertEquals("Juan Pablo", viewModel.buscarCliente(juan.id)?.nombre)
+        assertEquals("Juan Pablo", viewModel.estado.pedidos.first { it.cliente.id == juan.id }.cliente.nombre)
+
+        // Juan tiene un pedido "Listo" (pendiente): no se elimina y se explica por qué
+        assertFalse(viewModel.eliminarCliente(juan.id))
+        assertTrue(viewModel.estado.aviso!!.texto.startsWith("No se puede eliminar"))
+
+        viewModel.cancelarPedido(viewModel.estado.pedidos.first { it.cliente.id == juan.id }.id)
+        assertTrue(viewModel.eliminarCliente(juan.id))
+        runCurrent()
+        assertEquals(4, viewModel.estado.clientes.size)
+        assertEquals("Cliente Juan Pablo eliminado", viewModel.estado.aviso?.texto)
+    }
+
+    @Test
+    fun editarYEliminarPedidoSegunSuEstado() = runTest(dispatcher) {
+        val viewModel = viewModelCargado()
+        val enPreparacion = viewModel.estado.pedidos.first { it.estado == EstadoPedido.EN_PREPARACION }
+        val enCamino = viewModel.estado.pedidos.first { it.estado == EstadoPedido.EN_CAMINO }
+
+        val editado = Pedido(enPreparacion.cliente, listOf(Carta.napolitana), id = enPreparacion.id, tamano = TamanoPizza.FAMILIAR)
+        assertTrue(viewModel.editarPedido(editado))
+        runCurrent()
+        assertEquals(TamanoPizza.FAMILIAR, viewModel.estado.pedidos.first { it.id == enPreparacion.id }.tamano)
+        assertEquals("Pedido N° ${enPreparacion.id} actualizado", viewModel.estado.aviso?.texto)
+
+        assertFalse(viewModel.editarPedido(Pedido(enCamino.cliente, listOf(Carta.napolitana), id = enCamino.id)))
+        assertTrue(viewModel.estado.aviso!!.texto.contains("no se puede editar"))
+        assertFalse(viewModel.eliminarPedido(enCamino.id))
+        assertEquals(ErrorGestion.PedidoEnCamino.mensaje, viewModel.estado.aviso?.texto)
+
+        assertTrue(viewModel.eliminarPedido(enPreparacion.id))
+        runCurrent()
+        assertEquals(4, viewModel.estado.pedidos.size)
+    }
+
+    @Test
+    fun datosListosSoloDespuesDeLaPrimeraCarga() = runTest(dispatcher) {
+        val viewModel = PizzeriaViewModel(repositorio)
+        viewModel.cargarClientes()
+        runCurrent()
+        assertFalse(viewModel.estado.datosListos)
+        advanceTimeBy(2001)
+        runCurrent()
+        assertTrue(viewModel.estado.datosListos)
     }
 }

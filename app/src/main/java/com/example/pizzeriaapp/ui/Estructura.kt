@@ -17,6 +17,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarColors
@@ -71,17 +73,20 @@ fun ContenidoCentrado(innerPadding: PaddingValues, contenido: @Composable BoxSco
 }
 
 // Pantalla de una Activity secundaria: barra con título y flecha para volver, y el contenido debajo
+// estadoSnackbar: si se entrega, los Snackbar aparecen abajo de la pantalla
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PantallaConVolver(
     titulo: String,
     alVolver: () -> Unit,
     modifier: Modifier = Modifier,
+    estadoSnackbar: SnackbarHostState? = null,
     contenido: @Composable () -> Unit
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { estadoSnackbar?.let { SnackbarHost(it) } },
         topBar = {
             TopAppBar(
                 title = { Text(text = titulo, style = MaterialTheme.typography.titleLarge) },

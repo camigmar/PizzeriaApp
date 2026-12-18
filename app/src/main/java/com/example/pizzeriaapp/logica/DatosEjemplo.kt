@@ -54,14 +54,25 @@ object DatosEjemplo {
         return pedido1 to pedido2
     }
 
+    // Clientes registrados al abrir la app; cada llamada entrega clientes nuevos (con ids nuevos)
+    fun crearClientes(): List<Cliente> = listOf(
+        Cliente("María Soto", "987654321", "maria.soto@correo.cl", "Los Aromos 123", "Sin cebolla"),
+        Cliente("Juan Pérez", "976543210", "juan.perez@correo.cl", "Av. Matta 456", "Masa delgada"),
+        Cliente("Carla Rojas", "965432109", "carla.rojas@correo.cl", "Pasaje Sur 789", "Paga con tarjeta"),
+        Cliente("Diego Muñoz", "954321098", "diego.munoz@correo.cl", "Calle Norte 321", ""),
+        Cliente("Valentina Díaz", "943210987", "valentina.diaz@correo.cl", "Av. Grecia 654", "Tocar el timbre dos veces")
+    )
+
     // Pedidos de ejemplo del día (los mismos de main); el de María tiene fecha fuera de la promoción
-    fun crearPedidosDelDia(): List<Pedido> {
+    // Cada pedido usa uno de los clientes recibidos (los mismos objetos, con el mismo id)
+    fun crearPedidosDelDia(clientes: List<Cliente> = crearClientes()): List<Pedido> {
+        val (maria, juan, carla, diego, valentina) = clientes
         val pedidos = listOf(
-            Pedido(Cliente("María Soto", "987654321", "maria.soto@correo.cl", "Los Aromos 123"), listOf(Carta.pepperoni, Carta.pepperoni), fecha = LocalDate.of(2026, 10, 15)),
-            Pedido(Cliente("Juan Pérez", "976543210", "juan.perez@correo.cl", "Av. Matta 456"), listOf(Carta.napolitana)),
-            Pedido(Cliente("Carla Rojas", "965432109", "carla.rojas@correo.cl", "Pasaje Sur 789"), listOf(Carta.hawaiana, Carta.hawaiana, Carta.hawaiana)),
-            Pedido(Cliente("Diego Muñoz", "954321098", "diego.munoz@correo.cl", "Calle Norte 321"), listOf(Carta.vegetariana, Carta.pepperoni)),
-            Pedido(Cliente("Valentina Díaz", "943210987", "valentina.diaz@correo.cl", "Av. Grecia 654"), listOf(Carta.margarita, Carta.margarita, Carta.margarita, Carta.margarita))
+            Pedido(maria, listOf(Carta.pepperoni, Carta.pepperoni), fecha = LocalDate.of(2026, 10, 15)),
+            Pedido(juan, listOf(Carta.napolitana)),
+            Pedido(carla, listOf(Carta.hawaiana, Carta.hawaiana, Carta.hawaiana)),
+            Pedido(diego, listOf(Carta.vegetariana, Carta.pepperoni)),
+            Pedido(valentina, listOf(Carta.margarita, Carta.margarita, Carta.margarita, Carta.margarita))
         )
 
         // Todos parten "En preparación"; se actualizan los que ya avanzaron

@@ -13,12 +13,16 @@ import java.util.concurrent.atomic.AtomicLong
 // Las notas son opcionales: si no se indican quedan en null
 // La fecha, si no se indica, es la de hoy
 // El id se genera solo y es único (va al final para no cambiar los constructores existentes)
+// Tamaño, ingredientes extra y entrega van después del id, también con valor por defecto
 class Pedido(
     val cliente: Cliente,
     val productos: List<Producto>,
     val notas: String? = null,
     val fecha: LocalDate = LocalDate.now(),
-    val id: Long = nuevoId()
+    val id: Long = nuevoId(),
+    val tamano: TamanoPizza = TamanoPizza.MEDIANA,
+    val extras: Set<String> = emptySet(),
+    val entrega: PreferenciaEntrega = PreferenciaEntrega.DESPACHO
 ) {
 
     companion object {
@@ -40,9 +44,16 @@ class Pedido(
     var estado: EstadoPedido = EstadoPedido.EN_PREPARACION
         private set
 
-    // Suma de los precios de todos los productos
+    // Suma de los precios de todos los productos más los recargos de las pizzas
     fun calcularSubtotal(): Double {
-        return productos.sumOf { it.precio }
+        return productos.sumOf { it.precio } + calcularRecargos()
+    }
+
+    // Tamaño e ingredientes extra se cobran por cada pizza (las bebidas no tienen recargo)
+    // Con tamaño Mediana y sin extras es 0, así los montos de siempre no cambian
+    fun calcularRecargos(): Double {
+        val pizzas = productos.count { it.categoria == Categoria.PIZZA }
+        return pizzas * (tamano.recargo + extras.size * PRECIO_INGREDIENTE_EXTRA)
     }
 
     // Descuento del pedido: el de cantidad (función existente) más el de promoción si corresponde
@@ -83,6 +94,10 @@ class Pedido(
         require(estado.admiteCombinar && otro.estado.admiteCombinar) {
             "Solo se pueden combinar pedidos \"${EstadoPedido.EN_PREPARACION}\" (los estados son \"$estado\" y \"${otro.estado}\")"
         }
+        // El tamaño y los extras valen para todo el pedido: deben coincidir para no cambiar precios
+        require(tamano == otro.tamano && extras == otro.extras) {
+            "Solo se pueden combinar pedidos con el mismo tamaño e ingredientes extra"
+        }
 
         // Notas: ambas unidas con " | ", o la que exista, o null si no hay ninguna
         val notasCombinadas = when {
@@ -92,7 +107,10 @@ class Pedido(
         }
 
         // El init del nuevo pedido revisa que no pase el tope de unidades
-        return Pedido(cliente, productos + otro.productos, notasCombinadas, fecha)
+        return Pedido(
+            cliente, productos + otro.productos, notasCombinadas, fecha,
+            tamano = tamano, extras = extras, entrega = entrega
+        )
     }
 
     // Cambia el estado solo si el cambio sigue el orden correcto
@@ -124,8 +142,9 @@ class Pedido(
     // Copia con el mismo id, los mismos datos y el mismo estado
     // El repositorio cambia la copia y no el original: así cada versión de la lista
     // es distinta de la anterior y StateFlow y Compose detectan el cambio
-    fun copiar(): Pedido {
-        val copia = Pedido(cliente, productos, notas, fecha, id)
+    // cliente: al editar un cliente, sus pedidos pasan a mostrar los datos nuevos
+    fun copiar(cliente: Cliente = this.cliente): Pedido {
+        val copia = Pedido(cliente, productos, notas, fecha, id, tamano, extras, entrega)
         copia.estado = estado
         return copia
     }

@@ -14,8 +14,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -23,7 +24,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,6 +35,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.pizzeriaapp.logica.motivoNoEditarPedido
+import com.example.pizzeriaapp.logica.motivoNoEliminarPedido
+import com.example.pizzeriaapp.modelo.EstadoPedido
 import com.example.pizzeriaapp.modelo.Pedido
 
 // Etiquetas para encontrar la lista y cada tarjeta en las pruebas instrumentadas (no se ven en pantalla)
@@ -42,10 +45,17 @@ const val TAG_LISTA_PEDIDOS = "lista_pedidos"
 
 fun tagPedido(id: Long): String = "pedido_$id"
 
-// Lista de los pedidos del día: cliente, estado y acciones para avanzar o cancelar
-// La pantalla solo muestra y avisa; las reglas (qué se puede hacer y cómo) están en el modelo
-// y en el repositorio, y las acciones llegan como lambdas desde PedidosActivity (compartir crea el Intent allí)
-// "Exportar pedidos" también solo avisa: la consulta al provider y el CSV se hacen en la Activity
+// Pedidos agrupados por estado, en el orden en que avanzan (los grupos vacíos no se muestran)
+fun agruparPorEstado(pedidos: List<Pedido>): List<Pair<EstadoPedido, List<Pedido>>> {
+    val porEstado = pedidos.groupBy { it.estado }
+    return EstadoPedido.entries.mapNotNull { estado -> porEstado[estado]?.let { estado to it } }
+}
+
+// Lista de los pedidos del día, agrupada por estado con un encabezado por grupo
+// Cada tarjeta: cliente, estado y acciones (avanzar, cancelar, editar, eliminar, compartir)
+// La pantalla solo muestra y avisa; las reglas (qué se puede hacer y cómo) están en el modelo,
+// en logica/Gestion.kt y en el repositorio. Las acciones llegan como lambdas desde PedidosActivity
+// Si una acción no se permite en ese estado, se explica con avisar (Snackbar) en vez de no hacer nada
 @Composable
 fun PantallaPedidos(
     estado: EstadoPizzeria,
@@ -55,14 +65,18 @@ fun PantallaPedidos(
     compartirPedido: (Pedido) -> Unit,
     exportarPedidos: () -> Unit,
     volver: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    editarPedido: (Long) -> Unit = {},
+    eliminarPedido: (Long) -> Unit = {},
+    avisar: (String) -> Unit = {}
 ) {
     // Parte oculta y al abrir la pantalla pasa a visible: la lista aparece con Fade In
     val aparicion = remember { MutableTransitionState(false) }
 
-    // Id del pedido que se quiere cancelar mientras se muestra la confirmación (null: sin diálogo)
+    // Id del pedido a cancelar o eliminar mientras se muestra la confirmación (null: sin diálogo)
     // rememberSaveable: el diálogo sigue abierto si se gira la pantalla
     var idACancelar by rememberSaveable { mutableStateOf<Long?>(null) }
+    var idAEliminar by rememberSaveable { mutableStateOf<Long?>(null) }
 
     // Al abrir la pantalla: se muestra la lista y se piden los pedidos
     LaunchedEffect(Unit) {
@@ -82,9 +96,7 @@ fun PantallaPedidos(
         // el indicador y la lista comparten el lugar para que no salte al cambiar
         Box(modifier = Modifier.weight(1f)) {
             // Indicador mientras se cargan los pedidos; se va rápido cuando llegan
-            // (si ya hay pedidos en pantalla no se muestra, para no tapar la lista)
-            // Va primero en el Box para quedar DETRÁS de la lista: mientras se
-            // desvanece no tapa las tarjetas que aparecen ni ocupa espacio propio
+            // Va primero en el Box para quedar DETRÁS de la lista
             // Dentro de un Box se usa la versión general de AnimatedVisibility
             // (la de ColumnScope no se puede llamar aquí)
             androidx.compose.animation.AnimatedVisibility(
@@ -96,8 +108,6 @@ fun PantallaPedidos(
                 IndicadorCarga(mensaje = estado.mensaje)
             }
 
-            // Dentro de un Box se usa la versión general de AnimatedVisibility
-            // (la de ColumnScope no se puede llamar aquí)
             androidx.compose.animation.AnimatedVisibility(
                 visibleState = aparicion,
                 enter = Animaciones.entrada(),
@@ -109,15 +119,41 @@ fun PantallaPedidos(
                         .testTag(TAG_LISTA_PEDIDOS),
                     verticalArrangement = Arrangement.spacedBy(Espacios.entreTarjetas)
                 ) {
-                    // El id único del pedido sirve de clave para que Compose no confunda las tarjetas
-                    items(estado.pedidos, key = { it.id }) { pedido ->
-                        TarjetaPedido(
-                            pedido = pedido,
-                            alAvanzar = { avanzarEstado(pedido.id) },
-                            alCancelar = { idACancelar = pedido.id },
-                            alCompartir = { compartirPedido(pedido) },
-                            modifier = Modifier.testTag(tagPedido(pedido.id))
-                        )
+                    agruparPorEstado(estado.pedidos).forEach { (estadoGrupo, pedidos) ->
+                        item(key = "grupo_${estadoGrupo.name}") {
+                            EncabezadoGrupo(
+                                texto = estadoGrupo.texto,
+                                cantidad = pedidos.size,
+                                modifier = Modifier.animateItem(
+                                    fadeInSpec = Animaciones.fadeFila(),
+                                    fadeOutSpec = Animaciones.fadeFila()
+                                )
+                            )
+                        }
+                        // El id único del pedido sirve de clave: al cambiar de estado la tarjeta
+                        // se desvanece de un grupo y aparece en el otro
+                        items(pedidos, key = { it.id }) { pedido ->
+                            TarjetaPedido(
+                                pedido = pedido,
+                                alAvanzar = { avanzarEstado(pedido.id) },
+                                alCancelar = { idACancelar = pedido.id },
+                                alCompartir = { compartirPedido(pedido) },
+                                alEditar = {
+                                    val motivo = motivoNoEditarPedido(pedido)
+                                    if (motivo == null) editarPedido(pedido.id) else avisar(motivo.mensaje)
+                                },
+                                alEliminar = {
+                                    val motivo = motivoNoEliminarPedido(pedido)
+                                    if (motivo == null) idAEliminar = pedido.id else avisar(motivo.mensaje)
+                                },
+                                modifier = Modifier
+                                    .animateItem(
+                                        fadeInSpec = Animaciones.fadeFila(),
+                                        fadeOutSpec = Animaciones.fadeFila()
+                                    )
+                                    .testTag(tagPedido(pedido.id))
+                            )
+                        }
                     }
                 }
             }
@@ -136,8 +172,12 @@ fun PantallaPedidos(
     // Confirmación antes de cancelar: solo al aceptar se llama a cancelarPedido
     idACancelar?.let { id ->
         val cliente = estado.pedidos.find { it.id == id }?.cliente?.nombre
-        DialogoCancelar(
-            cliente = cliente,
+        val deQuien = if (cliente != null) " de $cliente" else ""
+        DialogoConfirmacion(
+            titulo = "¿Cancelar el pedido?",
+            texto = "El pedido$deQuien quedará cancelado y no se podrá volver a activar.",
+            textoConfirmar = "Sí, cancelar",
+            textoDescartar = "No",
             alConfirmar = {
                 cancelarPedido(id)
                 idACancelar = null
@@ -145,18 +185,38 @@ fun PantallaPedidos(
             alDescartar = { idACancelar = null }
         )
     }
+
+    // Confirmación antes de eliminar: el pedido desaparece de la lista (no queda como cancelado)
+    idAEliminar?.let { id ->
+        val cliente = estado.pedidos.find { it.id == id }?.cliente?.nombre
+        val deQuien = if (cliente != null) " de $cliente" else ""
+        DialogoConfirmacion(
+            titulo = "¿Eliminar el pedido?",
+            texto = "El pedido N° $id$deQuien se borrará de la lista. Esta acción no se puede deshacer.",
+            textoConfirmar = "Sí, eliminar",
+            textoDescartar = "No",
+            alConfirmar = {
+                eliminarPedido(id)
+                idAEliminar = null
+            },
+            alDescartar = { idAEliminar = null }
+        )
+    }
 }
 
-// Tarjeta de un pedido: el cliente como título con el botón Compartir, su estado y los dos botones
-// Cada botón se habilita según lo que permite el estado (admiteAvanzar / admiteCancelar)
+// Tarjeta de un pedido: el cliente como título con Editar, Eliminar y Compartir, su estado y dos botones
+// Avanzar y Cancelar se habilitan según el estado; Editar y Eliminar explican por qué no se puede
 @Composable
 private fun TarjetaPedido(
     pedido: Pedido,
     alAvanzar: () -> Unit,
     alCancelar: () -> Unit,
     alCompartir: () -> Unit,
+    alEditar: () -> Unit,
+    alEliminar: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val nombre = pedido.cliente.nombre
     TarjetaPizzeria(modifier = modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
@@ -164,17 +224,31 @@ private fun TarjetaPedido(
                 .padding(Espacios.tarjeta),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Cliente a la izquierda y el botón Compartir arriba a la derecha
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = pedido.cliente.nombre,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f)
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = nombre, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "N° ${pedido.id} · ${pedido.resumirProductos()}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2
+                    )
+                }
+                // Atenuados cuando el estado no lo permite (al tocarlos se explica el motivo)
+                val colorEditar = if (pedido.estado.admiteEditar) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.outline
+                val colorEliminar = if (pedido.estado.admiteEliminar) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.outline
+                IconButton(onClick = alEditar) {
+                    Icon(Icons.Default.Edit, contentDescription = "Editar pedido de $nombre", tint = colorEditar)
+                }
+                IconButton(onClick = alEliminar) {
+                    Icon(Icons.Default.Delete, contentDescription = "Eliminar pedido de $nombre", tint = colorEliminar)
+                }
                 IconButton(onClick = alCompartir) {
                     Icon(
                         imageVector = Icons.Default.Share,
-                        contentDescription = "Compartir pedido de ${pedido.cliente.nombre}",
+                        contentDescription = "Compartir pedido de $nombre",
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }
@@ -216,33 +290,4 @@ private fun TarjetaPedido(
             }
         }
     }
-}
-
-// Diálogo de Material 3 para confirmar la cancelación
-@Composable
-private fun DialogoCancelar(cliente: String?, alConfirmar: () -> Unit, alDescartar: () -> Unit) {
-    val deQuien = if (cliente != null) " de $cliente" else ""
-    AlertDialog(
-        onDismissRequest = alDescartar,
-        title = { Text("¿Cancelar el pedido?") },
-        text = { Text("El pedido$deQuien quedará cancelado y no se podrá volver a activar.") },
-        confirmButton = {
-            TextButton(
-                onClick = alConfirmar,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
-            ) {
-                Text("Sí, cancelar")
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = alDescartar,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
-            ) {
-                Text("No")
-            }
-        },
-        containerColor = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.extraLarge
-    )
 }

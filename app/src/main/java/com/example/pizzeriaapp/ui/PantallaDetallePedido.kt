@@ -107,6 +107,21 @@ private fun DetalleEncontrado(
             }
         }
 
+        // Opciones del pedido: tamaño (con su recargo), ingredientes extra y forma de entrega
+        val extras = if (pedido.extras.isEmpty()) "sin ingredientes extra" else "extra: ${pedido.extras.joinToString(", ")}"
+        Text(
+            text = "Pizzas ${pedido.tamano.texto.lowercase()}, $extras · ${pedido.entrega.texto}",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (pedido.calcularRecargos() > 0) {
+            Text(
+                text = "Recargo por tamaño y extras: ${formatearMonto(pedido.calcularRecargos())}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
         pedido.notas?.let { notas ->
             Text(
                 text = "Notas: $notas",

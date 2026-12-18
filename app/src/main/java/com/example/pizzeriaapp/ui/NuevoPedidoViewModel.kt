@@ -5,15 +5,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import com.example.pizzeriaapp.modelo.Pedido
+import com.example.pizzeriaapp.modelo.PreferenciaEntrega
 import com.example.pizzeriaapp.modelo.Producto
+import com.example.pizzeriaapp.modelo.TamanoPizza
 
-// Guarda el formulario de nuevo pedido fuera del Composable:
+// Guarda el formulario de pedido (nuevo o en edición) fuera del Composable:
 // como es un ViewModel, lo escrito y las cantidades siguen ahí al girar la pantalla
 // Solo pasa cada evento a FormularioPedido, que tiene las reglas
 class NuevoPedidoViewModel : ViewModel() {
 
     var formulario by mutableStateOf(FormularioPedido())
         private set
+
+    // Llena el formulario con el pedido a editar, solo la primera vez
+    // (al girar la pantalla se conserva lo que el usuario ya cambió)
+    fun iniciarEdicion(pedido: Pedido) {
+        if (formulario.editando?.id == pedido.id) return
+        formulario = FormularioPedido.desde(pedido)
+    }
 
     fun cambiarCampo(campo: CampoCliente, valor: String) {
         formulario = formulario.conValor(campo, valor)
@@ -25,6 +34,18 @@ class NuevoPedidoViewModel : ViewModel() {
 
     fun cambiarNotas(notas: String) {
         formulario = formulario.conNotas(notas)
+    }
+
+    fun cambiarTamano(tamano: TamanoPizza) {
+        formulario = formulario.conTamano(tamano)
+    }
+
+    fun alternarExtra(ingrediente: String) {
+        formulario = formulario.alternarExtra(ingrediente)
+    }
+
+    fun cambiarEntrega(entrega: PreferenciaEntrega) {
+        formulario = formulario.conEntrega(entrega)
     }
 
     fun sumar(producto: Producto) {
@@ -40,5 +61,9 @@ class NuevoPedidoViewModel : ViewModel() {
         val (nuevo, pedido) = formulario.confirmar()
         formulario = nuevo
         return pedido
+    }
+
+    fun reintentar() {
+        formulario = formulario.reintentar()
     }
 }

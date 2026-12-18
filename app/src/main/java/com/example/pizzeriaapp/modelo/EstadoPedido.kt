@@ -40,6 +40,14 @@ enum class EstadoPedido(val texto: String) {
     val admiteCombinar: Boolean
         get() = this == EN_PREPARACION
 
+    // Solo se edita mientras se prepara: después las pizzas ya están hechas
+    val admiteEditar: Boolean
+        get() = this == EN_PREPARACION
+
+    // Un pedido en camino no se elimina: el repartidor ya lo lleva
+    val admiteEliminar: Boolean
+        get() = this != EN_CAMINO
+
     // Así "$estado" muestra el mismo texto que antes ("En preparación", "Listo", ...)
     override fun toString(): String = texto
 }

@@ -1,11 +1,14 @@
 package com.example.pizzeriaapp.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
@@ -16,7 +19,10 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.unit.sp
 import com.example.pizzeriaapp.modelo.EstadoPedido
 import com.example.pizzeriaapp.ui.theme.VerdeProfundo
@@ -160,4 +167,97 @@ fun BotonContorno(texto: String, alPresionar: () -> Unit, modifier: Modifier = M
     ) {
         Text(texto)
     }
+}
+
+// Muestra en el Snackbar el aviso del ViewModel (resultado de agregar, editar o eliminar)
+// y avisa cuando ya se mostró, para que no se repita al volver a la pantalla
+// Si llega otro aviso mientras se muestra uno, el efecto se reinicia y muestra el nuevo
+@Composable
+fun MostrarAvisos(aviso: Aviso?, estadoSnackbar: SnackbarHostState, alMostrar: (Long) -> Unit) {
+    LaunchedEffect(aviso?.id) {
+        if (aviso != null) {
+            estadoSnackbar.showSnackbar(aviso.texto, withDismissAction = true)
+            alMostrar(aviso.id)
+        }
+    }
+}
+
+// Diálogo de confirmación que aparece y se va con el fade de Animaciones
+// alConfirmar y alDescartar se llaman cuando termina de desvanecerse
+@Composable
+fun DialogoConfirmacion(
+    titulo: String,
+    texto: String,
+    textoConfirmar: String,
+    textoDescartar: String,
+    alConfirmar: () -> Unit,
+    alDescartar: () -> Unit
+) {
+    val aparicion = remember { MutableTransitionState(false) }
+    // Qué hacer cuando el fade de salida termina (null: el diálogo sigue abierto)
+    var alCerrar by remember { mutableStateOf<(() -> Unit)?>(null) }
+
+    LaunchedEffect(Unit) { aparicion.targetState = true }
+    LaunchedEffect(aparicion.isIdle, aparicion.currentState) {
+        if (aparicion.isIdle && !aparicion.currentState) alCerrar?.invoke()
+    }
+
+    fun cerrar(accion: () -> Unit) {
+        if (alCerrar != null) return   // ya se está cerrando: ignora el doble toque
+        alCerrar = accion
+        aparicion.targetState = false
+    }
+
+    Dialog(onDismissRequest = { cerrar(alDescartar) }) {
+        AnimatedVisibility(
+            visibleState = aparicion,
+            enter = Animaciones.entrada(),
+            exit = Animaciones.salidaRapida()
+        ) {
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surface
+            ) {
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(Espacios.entreBloques)
+                ) {
+                    Text(text = titulo, style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        text = texto,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(
+                            onClick = { cerrar(alDescartar) },
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+                        ) {
+                            Text(textoDescartar)
+                        }
+                        TextButton(
+                            onClick = { cerrar(alConfirmar) },
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+                        ) {
+                            Text(textoConfirmar)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Encabezado de un grupo dentro de una lista, por ejemplo "EN CAMINO · 2"
+@Composable
+fun EncabezadoGrupo(texto: String, cantidad: Int, modifier: Modifier = Modifier) {
+    Text(
+        text = "${texto.uppercase()} · $cantidad",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(top = 8.dp, bottom = 2.dp)
+    )
 }

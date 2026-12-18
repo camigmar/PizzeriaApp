@@ -1,7 +1,25 @@
 package com.example.pizzeriaapp.modelo
 
-// Cliente: además del contacto tiene correo y dirección
-class Cliente(nombre: String, telefono: String, val correo: String, val direccion: String) : Usuario(nombre, telefono) {
+import java.util.concurrent.atomic.AtomicLong
+
+// Cliente: además del contacto tiene correo, dirección y preferencias de compra
+// preferencias e id van al final con valor por defecto para no cambiar los constructores existentes
+// El id se genera solo y es único: el repositorio lo usa para editar y eliminar
+class Cliente(
+    nombre: String,
+    telefono: String,
+    val correo: String,
+    val direccion: String,
+    val preferencias: String = "",
+    val id: Long = nuevoId()
+) : Usuario(nombre, telefono) {
+
+    companion object {
+        // Contador compartido por todos los clientes; AtomicLong evita ids repetidos entre hilos
+        private val ultimoId = AtomicLong(0)
+
+        fun nuevoId(): Long = ultimoId.incrementAndGet()
+    }
 
     override fun presentarse(): String {
         return "Soy el cliente $nombre | Teléfono: $contacto | Correo: $correo | Dirección: $direccion"

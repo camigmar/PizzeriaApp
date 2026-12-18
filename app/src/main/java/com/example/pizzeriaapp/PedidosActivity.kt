@@ -7,8 +7,11 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.remember
 import com.example.pizzeriaapp.logica.URI_PEDIDOS
 import com.example.pizzeriaapp.logica.aCsv
+import com.example.pizzeriaapp.ui.MostrarAvisos
 import com.example.pizzeriaapp.ui.PantallaConVolver
 import com.example.pizzeriaapp.ui.PantallaPedidos
 import com.example.pizzeriaapp.ui.PizzeriaViewModel
@@ -16,7 +19,8 @@ import com.example.pizzeriaapp.ui.activarBordeABorde
 import com.example.pizzeriaapp.ui.theme.PizzeriaAppTheme
 import java.time.LocalDate
 
-// Listado de pedidos del día con sus acciones (avanzar estado y cancelar con confirmación)
+// Listado de pedidos del día agrupado por estado, con sus acciones (avanzar, cancelar y eliminar
+// con confirmación; editar abre NuevoPedidoActivity en modo edición)
 // Usa el mismo repositorio que MainActivity: los cambios se ven también en Inicio al volver
 // Compartir abre el selector del sistema con un Intent implícito (CompartirPedido.kt)
 // Exportar lee los pedidos desde PedidosProvider y los comparte como CSV
@@ -29,8 +33,15 @@ class PedidosActivity : ComponentActivity() {
         activarBordeABorde()
         setContent {
             PizzeriaAppTheme {
-                PantallaConVolver(titulo = "Pedidos", alVolver = { finish() }) {
+                // Snackbar con el resultado de eliminar o el motivo por el que algo no se puede hacer
+                val estadoSnackbar = remember { SnackbarHostState() }
+                MostrarAvisos(viewModel.estado.aviso, estadoSnackbar, viewModel::avisoMostrado)
+
+                PantallaConVolver(titulo = "Pedidos", alVolver = { finish() }, estadoSnackbar = estadoSnackbar) {
                     PantallaPedidos(
+                        editarPedido = { id -> startActivity(NuevoPedidoActivity.editar(this, id)) },
+                        eliminarPedido = { id -> viewModel.eliminarPedido(id) },
+                        avisar = viewModel::mostrarAviso,
                         estado = viewModel.estado,
                         cargarPedidos = viewModel::cargarPedidos,
                         avanzarEstado = { id -> viewModel.avanzarEstado(id) },

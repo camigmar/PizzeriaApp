@@ -12,11 +12,13 @@ import com.example.pizzeriaapp.PizzeriaApp
 import com.example.pizzeriaapp.data.PizzeriaRepositorio
 import com.example.pizzeriaapp.data.ResumenGeneral
 import com.example.pizzeriaapp.logica.AsignacionRepartos
+import com.example.pizzeriaapp.logica.Resultado
 import com.example.pizzeriaapp.logica.asignarPedidosEnCamino
 import com.example.pizzeriaapp.modelo.Cliente
 import com.example.pizzeriaapp.modelo.Pedido
 import com.example.pizzeriaapp.modelo.Producto
 import com.example.pizzeriaapp.modelo.Repartidor
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
@@ -26,6 +28,9 @@ sealed interface DetallePedido {
     data class Encontrado(val pedido: Pedido) : DetallePedido
     data object NoEncontrado : DetallePedido
 }
+
+// Mensaje de un solo uso para el Snackbar; el id distingue dos mensajes con el mismo texto
+data class Aviso(val texto: String, val id: Long)
 
 // Todo lo que la pantalla necesita mostrar
 data class EstadoPizzeria(
@@ -38,7 +43,11 @@ data class EstadoPizzeria(
     val repartidores: List<Repartidor> = emptyList(),
     val detalle: DetallePedido = DetallePedido.Buscando,
     // Hora de la última sincronización por Wi-Fi (null: todavía no hubo)
-    val ultimaSincronizacion: LocalDateTime? = null
+    val ultimaSincronizacion: LocalDateTime? = null,
+    // Mensaje para el Snackbar (resultado de agregar, editar o eliminar); null si no hay
+    val aviso: Aviso? = null,
+    // true cuando ya terminó la primera carga (para distinguir "cargando" de "lista vacía")
+    val datosListos: Boolean = false
 ) {
     // Pedidos "En camino" de cada repartidor, según la regla de logica/Repartos.kt
     // Se calcula la primera vez que se pide y queda guardado en este estado
@@ -69,16 +78,17 @@ class PizzeriaViewModel(
         private set
 
     init {
-        // Cada vez que cambia la lista de pedidos del repositorio (desde aquí o desde otra
-        // parte de la app) se actualizan pedidos, clientes y resumen
+        // Cada vez que cambian los pedidos o los clientes del repositorio (desde aquí o desde
+        // otra parte de la app) se actualizan pedidos, clientes y resumen
         // Antes de la primera carga no se toca nada: así se sigue viendo el indicador
         viewModelScope.launch {
-            repositorio.pedidos.collect { pedidos ->
+            val cambios = combine(repositorio.pedidos, repositorio.clientes) { pedidos, clientes -> pedidos to clientes }
+            cambios.collect { (pedidos, clientes) ->
                 if (repositorio.datosEnCache) {
                     estado = estado.copy(
                         pedidos = pedidos,
-                        clientes = PizzeriaRepositorio.clientesDe(pedidos),
-                        resumen = PizzeriaRepositorio.resumenDe(pedidos),
+                        clientes = clientes,
+                        resumen = PizzeriaRepositorio.resumenDe(pedidos, clientes),
                         // Si se está mostrando un pedido, se muestra su versión nueva
                         detalle = when (val detalle = estado.detalle) {
                             is DetallePedido.Encontrado -> pedidos.find { it.id == detalle.pedido.id }
@@ -153,6 +163,57 @@ class PizzeriaViewModel(
 
     fun cancelarPedido(id: Long): Boolean = repositorio.cancelarPedido(id)
 
+    fun buscarPedido(id: Long): Pedido? = repositorio.buscarPedido(id)
+
+    fun buscarCliente(id: Long): Cliente? = repositorio.buscarCliente(id)
+
+    // ---------- Agregar, editar y eliminar ----------
+    // Cada operación deja un aviso para el Snackbar (éxito o el motivo del error)
+    // y devuelve true si se hizo, para que la pantalla sepa si cerrar el formulario
+
+    fun agregarCliente(cliente: Cliente): Boolean =
+        avisar(repositorio.agregarCliente(cliente)) { "Cliente ${it.nombre} agregado" }
+
+    fun editarCliente(cliente: Cliente): Boolean =
+        avisar(repositorio.editarCliente(cliente)) { "Cambios de ${it.nombre} guardados" }
+
+    fun eliminarCliente(id: Long): Boolean {
+        val nombre = repositorio.buscarCliente(id)?.nombre
+        return avisar(repositorio.eliminarCliente(id)) { "Cliente $nombre eliminado" }
+    }
+
+    fun editarPedido(pedido: Pedido): Boolean =
+        avisar(repositorio.editarPedido(pedido)) { "Pedido N° ${it.id} actualizado" }
+
+    fun eliminarPedido(id: Long): Boolean =
+        avisar(repositorio.eliminarPedido(id)) { "Pedido N° $id eliminado" }
+
+    // Muestra un mensaje sin hacer ninguna operación (por ejemplo, por qué no se puede editar)
+    fun mostrarAviso(texto: String) {
+        siguienteAviso++
+        estado = estado.copy(aviso = Aviso(texto, siguienteAviso))
+    }
+
+    // La pantalla avisa que ya mostró el Snackbar, para no repetirlo al girar
+    fun avisoMostrado(id: Long) {
+        if (estado.aviso?.id == id) estado = estado.copy(aviso = null)
+    }
+
+    private var siguienteAviso = 0L
+
+    private fun <T> avisar(resultado: Resultado<T>, textoExito: (T) -> String): Boolean {
+        return when (resultado) {
+            is Resultado.Exito -> {
+                mostrarAviso(textoExito(resultado.valor))
+                true
+            }
+            is Resultado.Error -> {
+                mostrarAviso(resultado.error.mensaje)
+                false
+            }
+        }
+    }
+
     // ---------- Detalle de un pedido abierto desde un enlace ----------
 
     // id es lo que se leyó del enlace (null si no era válido)
@@ -197,7 +258,7 @@ class PizzeriaViewModel(
             var conDatos: (EstadoPizzeria) -> EstadoPizzeria = { it }
             try {
                 val datos = obtener()
-                conDatos = { guardar(it, datos) }
+                conDatos = { guardar(it, datos).copy(datosListos = true) }
             } finally {
                 cargasActivas--
                 val siguiente = conDatos(estado)

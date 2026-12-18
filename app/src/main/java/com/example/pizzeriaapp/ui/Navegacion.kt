@@ -22,6 +22,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -32,7 +34,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+import com.example.pizzeriaapp.logica.ErrorGestion
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -48,7 +54,11 @@ object Rutas {
     // Con sesión
     const val PRINCIPAL = "principal"
     const val CLIENTES = "clientes"
+    const val CLIENTE_NUEVO = "cliente_nuevo"
+    const val CLIENTE_EDITAR = "cliente/{id}"
     const val PRODUCTOS = "productos"
+
+    fun editarCliente(id: Long) = "cliente/$id"
 }
 
 // Una opción del menú desplegable: texto, ícono y qué hace al elegirla
@@ -57,6 +67,8 @@ private data class OpcionMenu(val texto: String, val icono: ImageVector, val alE
 // Título de la barra según la pantalla actual
 private fun tituloDe(ruta: String?): String = when (ruta) {
     Rutas.CLIENTES -> "Clientes"
+    Rutas.CLIENTE_NUEVO -> "Nuevo cliente"
+    Rutas.CLIENTE_EDITAR -> "Editar cliente"
     Rutas.PRODUCTOS -> "Productos"
     else -> "Inicio"
 }
@@ -203,8 +215,13 @@ private fun NavegacionPrincipal(
         OpcionMenu("Productos", Icons.AutoMirrored.Filled.List) { navegarDesdeMenu(navController, Rutas.PRODUCTOS) }
     )
 
+    // Snackbar común a todas las pantallas del NavHost (sigue visible al volver a la lista)
+    val estadoSnackbar = remember { SnackbarHostState() }
+    MostrarAvisos(viewModel.estado.aviso, estadoSnackbar, viewModel::avisoMostrado)
+
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(estadoSnackbar) },
         topBar = {
             BarraSuperior(titulo = tituloDe(rutaActual), opciones = opcionesMenu, cerrarSesion = cerrarSesion)
         }
@@ -235,8 +252,20 @@ private fun NavegacionPrincipal(
                     PantallaClientes(
                         estado = viewModel.estado,
                         cargarClientes = viewModel::cargarClientes,
+                        agregarCliente = { navController.navigate(Rutas.CLIENTE_NUEVO) { launchSingleTop = true } },
+                        editarCliente = { id -> navController.navigate(Rutas.editarCliente(id)) { launchSingleTop = true } },
                         volver = { navController.popBackStack() }
                     )
+                }
+                composable(Rutas.CLIENTE_NUEVO) {
+                    FichaCliente(viewModel, idCliente = null, cerrar = { navController.popBackStack() })
+                }
+                composable(
+                    Rutas.CLIENTE_EDITAR,
+                    arguments = listOf(navArgument("id") { type = NavType.LongType })
+                ) { entrada ->
+                    val id = entrada.arguments?.getLong("id")
+                    FichaCliente(viewModel, idCliente = id, cerrar = { navController.popBackStack() })
                 }
                 composable(Rutas.PRODUCTOS) {
                     PantallaProductos(
@@ -248,6 +277,44 @@ private fun NavegacionPrincipal(
             }
         }
     }
+}
+
+// Ficha del cliente: idCliente null = nuevo; si el cliente ya no existe se avisa y se vuelve
+// La ficha vive en su propio ViewModel (uno por entrada de navegación)
+@Composable
+private fun FichaCliente(pizzeria: PizzeriaViewModel, idCliente: Long?, cerrar: () -> Unit) {
+    val ficha: FichaClienteViewModel = viewModel()
+    val cliente = idCliente?.let { pizzeria.buscarCliente(it) }
+
+    // Abierta con un id que no existe (por ejemplo, se eliminó en otra pantalla)
+    if (idCliente != null && cliente == null && !ficha.formulario.esEdicion) {
+        LaunchedEffect(Unit) {
+            pizzeria.mostrarAviso(ErrorGestion.ClienteNoExiste.mensaje)
+            cerrar()
+        }
+        return
+    }
+    // Se llena una sola vez (FichaClienteViewModel lo controla), antes de mostrar la ficha
+    remember { ficha.iniciar(cliente) }
+
+    PantallaFichaCliente(
+        formulario = ficha.formulario,
+        cambiarCampo = ficha::cambiarCampo,
+        salirDeCampo = ficha::salirDeCampo,
+        guardar = {
+            val datos = ficha.confirmar()
+            if (datos != null) {
+                val listo = if (ficha.formulario.esEdicion) pizzeria.editarCliente(datos) else pizzeria.agregarCliente(datos)
+                // Con error (por ejemplo, teléfono repetido) se queda en la ficha para corregir
+                if (listo) cerrar() else ficha.reintentar()
+            }
+        },
+        eliminar = {
+            val id = ficha.formulario.idCliente
+            if (id != null && pizzeria.eliminarCliente(id)) cerrar()
+        },
+        cancelar = cerrar
+    )
 }
 
 // Desde el menú: deja solo Inicio debajo y no repite la pantalla si ya está arriba

@@ -9,6 +9,7 @@ import com.example.pizzeriaapp.modelo.EstadoPedido
 import com.example.pizzeriaapp.modelo.Pedido
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,6 +23,7 @@ import java.time.LocalDateTime
 
 // runTest salta el delay(2000) con tiempo virtual, así la prueba no espera de verdad;
 // currentTime dice cuánto tiempo virtual pasó
+@OptIn(ExperimentalCoroutinesApi::class)
 class RepositorioTest {
 
     private val repositorio = PizzeriaRepositorio()
@@ -32,10 +34,12 @@ class RepositorioTest {
 
     // ---------- Carga y caché ----------
 
+    // Los clientes ya no se derivan de los pedidos: salen de la lista propia del repositorio
+    // (iniciada con DatosEjemplo.crearClientes, los mismos clientes de los pedidos de ejemplo)
     @Test
     fun resumenCoincideConDatosEjemplo() = runTest {
         val pedidos = DatosEjemplo.crearPedidosDelDia()
-        val clientes = pedidos.map { it.cliente }.distinct()
+        val clientes = DatosEjemplo.crearClientes()
 
         val resumen = repositorio.cargarResumen()
 
@@ -85,6 +89,14 @@ class RepositorioTest {
         assertEquals(2000, currentTime)
     }
 
+    @Test
+    fun losPedidosDeEjemploUsanLosClientesDeLaLista() = runTest {
+        val clientes = repositorio.cargarClientes()
+        assertEquals(clientes, repositorio.cargarPedidos().map { it.cliente })
+        assertEquals(clientes.map { it.id }, repositorio.pedidos.value.map { it.cliente.id })
+    }
+
+    // Un pedido con un cliente nuevo (teléfono no registrado) lo agrega a la lista de clientes
     @Test
     fun laCacheDevuelveLosCambiosHechos() = runTest {
         repositorio.cargarPedidos()
