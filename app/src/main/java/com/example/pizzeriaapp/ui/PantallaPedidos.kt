@@ -4,12 +4,14 @@ import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -56,12 +58,13 @@ fun agruparPorEstado(pedidos: List<Pedido>): List<Pair<EstadoPedido, List<Pedido
 }
 
 // Lista de los pedidos del día, agrupada por estado con un encabezado por grupo
-// Arriba: búsqueda, contador "N pedidos", "Limpiar filtros" y un panel plegable con los filtros
-// (estado, entrega, repartidor) y el orden. Lo que se muestra es estado.pedidosFiltrados, que
-// calcula el ViewModel con logica/Filtros.kt: la pantalla no filtra ni ordena
+// TODO vive en UN solo LazyColumn que se desplaza: buscador y filtros (primer ítem), mensaje de
+// lista vacía, los pedidos y al final Exportar y Volver. Así nada queda fuera de alcance aunque
+// el panel de filtros esté abierto, la pantalla sea chica, esté en horizontal o haya teclado
+// Los filtros parten plegados: buscador, "Filtros (N)", "N pedidos" y "Limpiar filtros"
+// Lo que se muestra es estado.pedidosFiltrados, que calcula el ViewModel con logica/Filtros.kt:
+// la pantalla no filtra ni ordena
 // Cada tarjeta: cliente, estado y acciones (avanzar, cancelar, editar, eliminar, compartir)
-// La pantalla solo muestra y avisa; las reglas (qué se puede hacer y cómo) están en el modelo,
-// en logica/Gestion.kt y en el repositorio. Las acciones llegan como lambdas desde PedidosActivity
 // Si una acción no se permite en ese estado, se explica con avisar (Snackbar) en vez de no hacer nada
 @Composable
 fun PantallaPedidos(
@@ -92,12 +95,14 @@ fun PantallaPedidos(
     var idACancelar by rememberSaveable { mutableStateOf<Long?>(null) }
     var idAEliminar by rememberSaveable { mutableStateOf<Long?>(null) }
 
-    // Panel de filtros abierto o cerrado (los filtros en sí viven en el ViewModel)
+    // Panel de filtros: parte plegado (los filtros en sí viven en el ViewModel)
     var panelAbierto by rememberSaveable { mutableStateOf(false) }
 
     // Se agrupa solo cuando cambia la lista filtrada, no en cada recomposición
     val grupos = remember(estado.pedidosFiltrados) { agruparPorEstado(estado.pedidosFiltrados) }
     val filtro = estado.filtroPedidos
+    val cargandoSinDatos = estado.cargando && estado.pedidos.isEmpty()
+    val sinResultados = estado.datosListos && !estado.cargando && estado.pedidosFiltrados.isEmpty()
 
     // Al abrir la pantalla: se muestra la lista y se piden los pedidos
     LaunchedEffect(Unit) {
@@ -105,138 +110,144 @@ fun PantallaPedidos(
         cargarPedidos()
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(Espacios.pantalla),
-        verticalArrangement = Arrangement.spacedBy(Espacios.entreBloques)
+    androidx.compose.animation.AnimatedVisibility(
+        visibleState = aparicion,
+        enter = Animaciones.entrada(),
+        exit = Animaciones.salida(),
+        modifier = modifier.fillMaxSize()
     ) {
-        SubtituloPantalla("Del día de hoy")
-
-        CampoBusqueda(
-            texto = filtro.busqueda,
-            etiqueta = "Buscar por cliente, N° o producto",
-            alCambiar = buscar
-        )
-        Column {
-            BarraResultados(
-                cantidad = estado.pedidosFiltrados.size,
-                singular = "pedido",
-                plural = "pedidos",
-                filtrando = filtro.activo,
-                alLimpiar = limpiarFiltros,
-                panelAbierto = panelAbierto,
-                alAlternarPanel = { panelAbierto = !panelAbierto }
-            )
-            PanelFiltrosPedidos(
-                visible = panelAbierto,
-                filtro = filtro,
-                repartidores = estado.repartidoresEnPedidos,
-                alternarEstado = alternarEstado,
-                alternarEntrega = alternarEntrega,
-                alternarRepartidor = alternarRepartidor,
-                ordenar = ordenar
-            )
-        }
-
-        // weight(1f) deja este espacio entre los filtros y el botón;
-        // el indicador y la lista comparten el lugar para que no salte al cambiar
-        Box(modifier = Modifier.weight(1f)) {
-            // Indicador mientras se cargan los pedidos; se va rápido cuando llegan
-            // Va primero en el Box para quedar DETRÁS de la lista
-            // Dentro de un Box se usa la versión general de AnimatedVisibility
-            // (la de ColumnScope no se puede llamar aquí)
-            androidx.compose.animation.AnimatedVisibility(
-                visible = estado.cargando && estado.pedidos.isEmpty(),
-                enter = Animaciones.entrada(),
-                exit = Animaciones.salidaRapida(),
-                modifier = Modifier.align(Alignment.Center)
-            ) {
-                IndicadorCarga(mensaje = estado.mensaje)
-            }
-
-            // Lista vacía: sin pedidos en el día, o ninguno coincide con la búsqueda y los filtros
-            androidx.compose.animation.AnimatedVisibility(
-                visible = estado.datosListos && !estado.cargando && estado.pedidosFiltrados.isEmpty(),
-                enter = Animaciones.entrada(),
-                exit = Animaciones.salidaRapida(),
-                modifier = Modifier.align(Alignment.Center)
-            ) {
-                if (estado.pedidos.isEmpty()) {
-                    MensajeListaVacia(
-                        titulo = "Todavía no hay pedidos",
-                        detalle = "Los pedidos nuevos aparecerán aquí."
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding()
+                .testTag(TAG_LISTA_PEDIDOS),
+            contentPadding = PaddingValues(Espacios.pantalla),
+            verticalArrangement = Arrangement.spacedBy(Espacios.entreTarjetas)
+        ) {
+            // Buscador y filtros: primer ítem, se desplaza junto con la lista
+            item(key = "filtros") {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    SubtituloPantalla("Del día de hoy")
+                    CampoBusqueda(
+                        texto = filtro.busqueda,
+                        etiqueta = "Buscar por cliente, N° o producto",
+                        alCambiar = buscar
                     )
-                } else {
-                    MensajeListaVacia(
-                        titulo = "Ningún pedido coincide",
-                        detalle = "Prueba con otra búsqueda o quita algunos filtros.",
-                        textoBoton = "Limpiar filtros",
-                        alPresionar = limpiarFiltros
+                    BarraResultados(
+                        cantidad = estado.pedidosFiltrados.size,
+                        singular = "pedido",
+                        plural = "pedidos",
+                        filtrando = filtro.activo,
+                        alLimpiar = limpiarFiltros,
+                        panelAbierto = panelAbierto,
+                        filtrosActivos = cantidadFiltrosActivos(filtro),
+                        alAlternarPanel = { panelAbierto = !panelAbierto }
+                    )
+                    PanelFiltrosPedidos(
+                        visible = panelAbierto,
+                        filtro = filtro,
+                        repartidores = estado.repartidoresEnPedidos,
+                        alternarEstado = alternarEstado,
+                        alternarEntrega = alternarEntrega,
+                        alternarRepartidor = alternarRepartidor,
+                        ordenar = ordenar
                     )
                 }
             }
 
-            androidx.compose.animation.AnimatedVisibility(
-                visibleState = aparicion,
-                enter = Animaciones.entrada(),
-                exit = Animaciones.salida()
-            ) {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .testTag(TAG_LISTA_PEDIDOS),
-                    verticalArrangement = Arrangement.spacedBy(Espacios.entreTarjetas)
-                ) {
-                    grupos.forEach { (estadoGrupo, pedidos) ->
-                        item(key = "grupo_${estadoGrupo.name}") {
-                            EncabezadoGrupo(
-                                texto = estadoGrupo.texto,
-                                cantidad = pedidos.size,
-                                modifier = Modifier.animateItem(
-                                    fadeInSpec = Animaciones.fadeFila(),
-                                    fadeOutSpec = Animaciones.fadeFila()
-                                )
-                            )
-                        }
-                        // El id único del pedido sirve de clave: al cambiar de estado la tarjeta
-                        // se desvanece de un grupo y aparece en el otro
-                        items(pedidos, key = { it.id }) { pedido ->
-                            TarjetaPedido(
-                                pedido = pedido,
-                                alAvanzar = { avanzarEstado(pedido.id) },
-                                alCancelar = { idACancelar = pedido.id },
-                                alCompartir = { compartirPedido(pedido) },
-                                alVerDetalle = { verDetalle(pedido.id) },
-                                alEditar = {
-                                    val motivo = motivoNoEditarPedido(pedido)
-                                    if (motivo == null) editarPedido(pedido.id) else avisar(motivo.mensaje)
-                                },
-                                alEliminar = {
-                                    val motivo = motivoNoEliminarPedido(pedido)
-                                    if (motivo == null) idAEliminar = pedido.id else avisar(motivo.mensaje)
-                                },
-                                modifier = Modifier
-                                    .animateItem(
-                                        fadeInSpec = Animaciones.fadeFila(),
-                                        fadeOutSpec = Animaciones.fadeFila()
-                                    )
-                                    .testTag(tagPedido(pedido.id))
-                            )
-                        }
+            // Indicador mientras llega la primera carga
+            if (cargandoSinDatos) {
+                item(key = "cargando") {
+                    IndicadorCarga(
+                        mensaje = estado.mensaje,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp)
+                            .animateItem(fadeInSpec = Animaciones.fadeFila(), fadeOutSpec = Animaciones.fadeFila())
+                    )
+                }
+            }
+
+            // Lista vacía: justo debajo de los filtros, siempre a la vista
+            if (sinResultados) {
+                item(key = "vacio") {
+                    val modificador = Modifier.animateItem(
+                        fadeInSpec = Animaciones.fadeFila(),
+                        fadeOutSpec = Animaciones.fadeFila()
+                    )
+                    if (estado.pedidos.isEmpty()) {
+                        MensajeListaVacia(
+                            titulo = "Todavía no hay pedidos",
+                            detalle = "Los pedidos nuevos aparecerán aquí.",
+                            modifier = modificador
+                        )
+                    } else {
+                        MensajeListaVacia(
+                            titulo = "Ningún pedido coincide con los filtros",
+                            detalle = "Prueba con otra búsqueda o quita algunos filtros.",
+                            textoBoton = "Limpiar filtros",
+                            alPresionar = limpiarFiltros,
+                            modifier = modificador
+                        )
                     }
                 }
             }
-        }
 
-        // Exportar todos los pedidos en CSV (la Activity hace la consulta y el Intent)
-        // Deshabilitado mientras no hay pedidos que exportar
-        BotonPrincipal(
-            texto = "Exportar pedidos",
-            alPresionar = exportarPedidos,
-            habilitado = estado.pedidos.isNotEmpty()
-        )
-        BotonContorno(texto = "Volver", alPresionar = volver)
+            grupos.forEach { (estadoGrupo, pedidos) ->
+                item(key = "grupo_${estadoGrupo.name}") {
+                    EncabezadoGrupo(
+                        texto = estadoGrupo.texto,
+                        cantidad = pedidos.size,
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = Animaciones.fadeFila(),
+                            fadeOutSpec = Animaciones.fadeFila()
+                        )
+                    )
+                }
+                // El id único del pedido sirve de clave: al cambiar de estado la tarjeta
+                // se desvanece de un grupo y aparece en el otro
+                items(pedidos, key = { it.id }) { pedido ->
+                    TarjetaPedido(
+                        pedido = pedido,
+                        alAvanzar = { avanzarEstado(pedido.id) },
+                        alCancelar = { idACancelar = pedido.id },
+                        alCompartir = { compartirPedido(pedido) },
+                        alVerDetalle = { verDetalle(pedido.id) },
+                        alEditar = {
+                            val motivo = motivoNoEditarPedido(pedido)
+                            if (motivo == null) editarPedido(pedido.id) else avisar(motivo.mensaje)
+                        },
+                        alEliminar = {
+                            val motivo = motivoNoEliminarPedido(pedido)
+                            if (motivo == null) idAEliminar = pedido.id else avisar(motivo.mensaje)
+                        },
+                        modifier = Modifier
+                            .animateItem(
+                                fadeInSpec = Animaciones.fadeFila(),
+                                fadeOutSpec = Animaciones.fadeFila()
+                            )
+                            .testTag(tagPedido(pedido.id))
+                    )
+                }
+            }
+
+            // Botones al final del contenido (no fijos abajo): siempre se puede llegar a ellos
+            item(key = "botones") {
+                Column(
+                    modifier = Modifier.padding(top = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(Espacios.entreTarjetas)
+                ) {
+                    // Exportar todos los pedidos en CSV (la Activity hace la consulta y el Intent)
+                    // Deshabilitado mientras no hay pedidos que exportar
+                    BotonPrincipal(
+                        texto = "Exportar pedidos",
+                        alPresionar = exportarPedidos,
+                        habilitado = estado.pedidos.isNotEmpty()
+                    )
+                    BotonContorno(texto = "Volver", alPresionar = volver)
+                }
+            }
+        }
     }
 
     // Confirmación antes de cancelar: solo al aceptar se llama a cancelarPedido

@@ -7,11 +7,15 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -71,13 +75,15 @@ fun CampoBusqueda(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GrupoChips(titulo: String, contenido: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column {
         Text(
             text = titulo,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { contenido() }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) { contenido() }
     }
 }
 
@@ -86,7 +92,13 @@ fun Chip(texto: String, elegido: Boolean, alTocar: () -> Unit) {
     FilterChip(selected = elegido, onClick = alTocar, label = { Text(texto) })
 }
 
-// "N pedidos" a la izquierda; a la derecha "Filtros" (abre o cierra el panel) y "Limpiar filtros"
+// Cuántos filtros del panel están puestos (cada estado elegido, la entrega y el repartidor)
+// La búsqueda tiene su propio campo a la vista y el orden no oculta pedidos: no cuentan
+fun cantidadFiltrosActivos(filtro: FiltroPedidos): Int =
+    filtro.estados.size + (if (filtro.entrega != null) 1 else 0) + (if (filtro.repartidor != null) 1 else 0)
+
+// Fila compacta: "Filtros (N)" (abre o cierra el panel, si hay panel), "N pedidos" y
+// "Limpiar filtros" (solo si hay algo filtrando)
 @Composable
 fun BarraResultados(
     cantidad: Int,
@@ -96,20 +108,33 @@ fun BarraResultados(
     alLimpiar: () -> Unit,
     modifier: Modifier = Modifier,
     panelAbierto: Boolean? = null,
-    alAlternarPanel: () -> Unit = {}
+    filtrosActivos: Int = 0,
+    alAlternarPanel: () -> Unit = {},
+    textoLimpiar: String = "Limpiar filtros"
 ) {
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (panelAbierto != null) {
+            FilterChip(
+                selected = panelAbierto,
+                onClick = alAlternarPanel,
+                label = { Text(if (filtrosActivos > 0) "Filtros ($filtrosActivos)" else "Filtros") },
+                trailingIcon = {
+                    Icon(
+                        imageVector = if (panelAbierto) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        contentDescription = if (panelAbierto) "Ocultar filtros" else "Mostrar filtros"
+                    )
+                }
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+        }
         Text(
             text = textoCantidad(cantidad, singular, plural),
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.weight(1f)
         )
-        if (panelAbierto != null) {
-            TextButton(onClick = alAlternarPanel) {
-                Text(if (panelAbierto) "Ocultar filtros" else "Filtros")
-            }
+        if (filtrando) {
+            TextButton(onClick = alLimpiar) { Text(textoLimpiar) }
         }
-        TextButton(onClick = alLimpiar, enabled = filtrando) { Text("Limpiar filtros") }
     }
 }
 
@@ -125,7 +150,7 @@ fun ColumnScope.PanelFiltrosPedidos(
     ordenar: (OrdenPedidos) -> Unit
 ) {
     AnimatedVisibility(visible = visible, enter = Animaciones.entrada(), exit = Animaciones.salidaRapida()) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             GrupoChips("Estado (puedes elegir varios)") {
                 EstadoPedido.entries.forEach { estado ->
                     Chip(estado.texto, estado in filtro.estados) { alternarEstado(estado) }
@@ -142,7 +167,7 @@ fun ColumnScope.PanelFiltrosPedidos(
                         "Ningún pedido tiene repartidor todavía",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 8.dp)
+                        modifier = Modifier.padding(vertical = 4.dp)
                     )
                 }
                 repartidores.forEach { nombre ->
