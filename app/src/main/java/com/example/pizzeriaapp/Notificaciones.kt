@@ -49,8 +49,17 @@ fun Context.puedePublicarAvisos(): Boolean {
 // Publica un aviso en el canal de avisos; sin permiso no hace nada (y no se cae)
 // Mismo tag e id: el aviso nuevo reemplaza al anterior (el tag separa los tipos de aviso
 // entre sí y de la notificación fija del servicio)
-fun Context.publicarAviso(tag: String, id: Int, titulo: String, texto: String, alTocar: PendingIntent) {
-    if (!puedePublicarAvisos()) return
+// privado = true: en la pantalla bloqueada no se muestra el texto (por ejemplo, un código)
+// Devuelve true si se publicó
+fun Context.publicarAviso(
+    tag: String,
+    id: Int,
+    titulo: String,
+    texto: String,
+    alTocar: PendingIntent,
+    privado: Boolean = false
+): Boolean {
+    if (!puedePublicarAvisos()) return false
 
     val notificacion = NotificationCompat.Builder(this, CANAL_AVISOS)
         .setSmallIcon(R.drawable.ic_notificacion_pedido)
@@ -60,13 +69,30 @@ fun Context.publicarAviso(tag: String, id: Int, titulo: String, texto: String, a
         .setCategory(NotificationCompat.CATEGORY_STATUS)
         .setContentIntent(alTocar)
         .setAutoCancel(true)   // se quita al tocarla
+        .setVisibility(if (privado) NotificationCompat.VISIBILITY_PRIVATE else NotificationCompat.VISIBILITY_PUBLIC)
         .build()
 
-    try {
+    return try {
         NotificationManagerCompat.from(this).notify(tag, id, notificacion)
+        true
     } catch (e: SecurityException) {
         // El permiso se quitó justo entre la revisión y el aviso: se omite este aviso
+        false
     }
+}
+
+// Simula enviar el código de recuperación por correo/SMS: lo muestra como notificación
+// Devuelve false si no hay permiso; entonces la pantalla lo muestra en modo demo
+fun Context.enviarCodigoRecuperacion(codigo: String): Boolean {
+    crearCanalesNotificacion()   // por si el servicio aún no creó el canal
+    return publicarAviso(
+        tag = "recuperacion",
+        id = 1,
+        titulo = "Código de recuperación",
+        texto = "Tu código es $codigo. Vence en 5 minutos. No lo compartas.",
+        alTocar = abrirAppAlTocar(),
+        privado = true
+    )
 }
 
 // Al tocar la notificación: vuelve a la app (Inicio)

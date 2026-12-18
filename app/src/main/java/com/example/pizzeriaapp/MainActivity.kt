@@ -12,18 +12,22 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import com.example.pizzeriaapp.ui.AuthViewModel
 import com.example.pizzeriaapp.ui.Navegacion
 import com.example.pizzeriaapp.ui.PizzeriaViewModel
 import com.example.pizzeriaapp.ui.activarBordeABorde
 import com.example.pizzeriaapp.ui.theme.PizzeriaAppTheme
 
-// Activity principal: Inicio, Clientes y Productos en su NavHost
+// Activity principal: primero el login; con sesión, Inicio, Clientes y Productos en su NavHost
 // Pedidos, Nuevo pedido y Repartidores se abren en sus propias Activities con un intent explícito
 // También pide el permiso de notificaciones e inicia NotificacionesService
 class MainActivity : ComponentActivity() {
 
     // Sobrevive a los giros de pantalla; recibe el repositorio compartido de PizzeriaApp
     private val viewModel: PizzeriaViewModel by viewModels { PizzeriaViewModel.Factory }
+
+    // Sesión del usuario: Navegacion muestra el login mientras no haya una
+    private val authViewModel: AuthViewModel by viewModels { AuthViewModel.Factory }
 
     // Respuesta del diálogo de permiso: con o sin permiso se inicia el servicio
     // (sin permiso el servicio funciona igual, solo que no publica avisos)
@@ -48,6 +52,7 @@ class MainActivity : ComponentActivity() {
                 // El Scaffold con la barra superior está en Navegacion
                 Navegacion(
                     viewModel = viewModel,
+                    authViewModel = authViewModel,
                     abrirPedidos = { startActivity(Intent(this, PedidosActivity::class.java)) },
                     abrirNuevoPedido = { startActivity(Intent(this, NuevoPedidoActivity::class.java)) },
                     abrirRepartidores = { startActivity(Intent(this, RepartidoresActivity::class.java)) },

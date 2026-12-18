@@ -1,7 +1,12 @@
 package com.example.pizzeriaapp.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
@@ -20,6 +25,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +41,11 @@ import androidx.navigation.compose.rememberNavController
 // Rutas del NavHost de MainActivity
 // Pedidos, Nuevo pedido y Repartidores no están aquí: son Activities propias
 object Rutas {
+    // Acceso, sin sesión
+    const val LOGIN = "login"
+    const val RECUPERAR = "recuperar"
+
+    // Con sesión
     const val PRINCIPAL = "principal"
     const val CLIENTES = "clientes"
     const val PRODUCTOS = "productos"
@@ -50,11 +61,126 @@ private fun tituloDe(ruta: String?): String = when (ruta) {
     else -> "Inicio"
 }
 
-// Barra superior y pantallas de MainActivity; todas usan el mismo ViewModel que llega desde ella
+// Sin sesión solo existen Login y Recuperar: Inicio y las demás pantallas ni siquiera se crean
+// Al iniciar o cerrar sesión se cambia de un grupo a otro con el fade de Animaciones
 // abrirPedidos, abrirNuevoPedido y abrirRepartidores los entrega MainActivity: lanzan las otras Activities con un intent
 @Composable
 fun Navegacion(
     viewModel: PizzeriaViewModel,
+    authViewModel: AuthViewModel,
+    abrirPedidos: () -> Unit,
+    abrirNuevoPedido: () -> Unit,
+    abrirRepartidores: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    AnimatedContent(
+        targetState = authViewModel.sesion != null,
+        transitionSpec = { Animaciones.entrada() togetherWith Animaciones.salida() },
+        label = "sesion",
+        modifier = modifier
+    ) { conSesion ->
+        if (conSesion) {
+            NavegacionPrincipal(
+                viewModel = viewModel,
+                cerrarSesion = authViewModel::cerrarSesion,
+                abrirPedidos = abrirPedidos,
+                abrirNuevoPedido = abrirNuevoPedido,
+                abrirRepartidores = abrirRepartidores,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            NavegacionAcceso(authViewModel, Modifier.fillMaxSize())
+        }
+    }
+}
+
+// Login y "Olvidé mi contraseña", con su barra superior
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NavegacionAcceso(authViewModel: AuthViewModel, modifier: Modifier = Modifier) {
+    val navController = rememberNavController()
+    val entradaActual by navController.currentBackStackEntryAsState()
+    val enRecuperacion = entradaActual?.destination?.route == Rutas.RECUPERAR
+
+    // Atrás dentro de la recuperación: vuelve un paso; desde el primero, al login
+    val volver: () -> Unit = {
+        if (!authViewModel.pasoAnterior()) navController.popBackStack()
+    }
+
+    Scaffold(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = if (enRecuperacion) "Recuperar contraseña" else "Iniciar sesión",
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                },
+                navigationIcon = {
+                    if (enRecuperacion) {
+                        IconButton(onClick = volver) {
+                            Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
+                        }
+                    }
+                },
+                colors = coloresBarraSuperior()
+            )
+        }
+    ) { innerPadding ->
+        ContenidoCentrado(innerPadding) {
+            NavHost(
+                navController = navController,
+                startDestination = Rutas.LOGIN,
+                modifier = Modifier.fillMaxSize(),
+                enterTransition = { Animaciones.entrada() },
+                exitTransition = { Animaciones.salida() },
+                popEnterTransition = { Animaciones.entrada() },
+                popExitTransition = { Animaciones.salida() }
+            ) {
+                composable(Rutas.LOGIN) {
+                    PantallaLogin(
+                        estado = authViewModel.login,
+                        cambiarCorreo = authViewModel::cambiarCorreo,
+                        cambiarContrasena = authViewModel::cambiarContrasena,
+                        ingresar = authViewModel::ingresar,
+                        olvideContrasena = {
+                            authViewModel.empezarRecuperacion()
+                            navController.navigate(Rutas.RECUPERAR) { launchSingleTop = true }
+                        }
+                    )
+                }
+                composable(Rutas.RECUPERAR) {
+                    val estado = authViewModel.recuperacion
+                    BackHandler(onBack = volver)
+
+                    // Contraseña cambiada: de vuelta al login, que muestra el aviso
+                    LaunchedEffect(estado.terminado) {
+                        if (estado.terminado) navController.popBackStack(Rutas.LOGIN, inclusive = false)
+                    }
+
+                    PantallaRecuperacion(
+                        estado = estado,
+                        cambiarCorreo = authViewModel::cambiarCorreoRecuperacion,
+                        solicitarCodigo = authViewModel::solicitarCodigo,
+                        cambiarCodigo = authViewModel::cambiarCodigo,
+                        verificarCodigo = authViewModel::verificarCodigo,
+                        cambiarNueva = authViewModel::cambiarNueva,
+                        cambiarConfirmacion = authViewModel::cambiarConfirmacion,
+                        guardarContrasena = authViewModel::guardarContrasena
+                    )
+                }
+            }
+        }
+    }
+}
+
+// Barra superior y pantallas con sesión; todas usan el mismo ViewModel que llega desde MainActivity
+@Composable
+private fun NavegacionPrincipal(
+    viewModel: PizzeriaViewModel,
+    cerrarSesion: () -> Unit,
     abrirPedidos: () -> Unit,
     abrirNuevoPedido: () -> Unit,
     abrirRepartidores: () -> Unit,
@@ -79,7 +205,9 @@ fun Navegacion(
 
     Scaffold(
         modifier = modifier,
-        topBar = { BarraSuperior(titulo = tituloDe(rutaActual), opciones = opcionesMenu) }
+        topBar = {
+            BarraSuperior(titulo = tituloDe(rutaActual), opciones = opcionesMenu, cerrarSesion = cerrarSesion)
+        }
     ) { innerPadding ->
         // En pantallas anchas (tablets) el contenido no pasa de ANCHO_MAXIMO y queda centrado
         ContenidoCentrado(innerPadding) {
@@ -130,10 +258,10 @@ private fun navegarDesdeMenu(navController: NavHostController, ruta: String) {
     }
 }
 
-// Barra café oscuro con el título de la pantalla y el botón del menú
+// Barra café oscuro con el título de la pantalla, el botón del menú y el de cerrar sesión
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BarraSuperior(titulo: String, opciones: List<OpcionMenu>) {
+private fun BarraSuperior(titulo: String, opciones: List<OpcionMenu>, cerrarSesion: () -> Unit) {
     // Si el menú está abierto; se recuerda entre recomposiciones
     var expandido by remember { mutableStateOf(false) }
 
@@ -166,6 +294,11 @@ private fun BarraSuperior(titulo: String, opciones: List<OpcionMenu>) {
                         }
                     )
                 }
+            }
+
+            IconButton(onClick = cerrarSesion) {
+                // Versión que se invierte en idiomas de derecha a izquierda
+                Icon(imageVector = Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Cerrar sesión")
             }
         }
     )
