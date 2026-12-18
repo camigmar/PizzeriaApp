@@ -67,17 +67,23 @@ data class EstadoRecuperacion(
 // Sesión, login y recuperación; la lógica está en Autenticacion
 // enviarCodigo "envía" el código (notificación) y dice si se pudo
 // segundoPlano: el hash PBKDF2 tarda, así que no corre en el hilo principal
+// alCambiarSesion: avisa quién inició o cerró sesión (el repositorio lo anota en el registro de actividad)
 class AuthViewModel(
     private val autenticacion: Autenticacion,
     private val enviarCodigo: (String) -> Boolean,
-    private val segundoPlano: CoroutineDispatcher = Dispatchers.Default
+    private val segundoPlano: CoroutineDispatcher = Dispatchers.Default,
+    private val alCambiarSesion: (Sesion?) -> Unit = {}
 ) : ViewModel() {
 
     companion object {
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val aplicacion = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as PizzeriaApp
-                AuthViewModel(aplicacion.autenticacion, aplicacion::enviarCodigoRecuperacion)
+                AuthViewModel(
+                    aplicacion.autenticacion,
+                    aplicacion::enviarCodigoRecuperacion,
+                    alCambiarSesion = { aplicacion.repositorio.cambiarUsuario(it?.nombre) }
+                )
             }
         }
 
@@ -132,6 +138,7 @@ class AuthViewModel(
                 is ResultadoLogin.Exito -> {
                     login = EstadoLogin()   // no queda la contraseña en memoria
                     sesion = resultado.sesion
+                    alCambiarSesion(resultado.sesion)
                 }
                 is ResultadoLogin.CredencialesInvalidas -> {
                     val intentos = resultado.intentosRestantes
@@ -164,6 +171,7 @@ class AuthViewModel(
 
     fun cerrarSesion() {
         sesion = null
+        alCambiarSesion(null)
         login = EstadoLogin()
         recuperacion = EstadoRecuperacion()
         permisoCambio = null

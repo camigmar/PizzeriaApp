@@ -10,7 +10,7 @@ fun asignarRepartidor(repartidores: List<Repartidor>): Repartidor? {
 }
 
 // ---------- Seguimiento de repartidores ----------
-// Los datos no guardan qué repartidor lleva cada pedido, así que se usa una regla fija:
+// Al pasar a "En camino" el repositorio guarda el repartidor en el pedido usando esta regla fija:
 // el pedido va al repartidor disponible de la posición (id del pedido) mod (cantidad de disponibles),
 // contando los disponibles en el orden de la lista
 // Es pura: con los mismos pedidos y repartidores siempre da el mismo resultado
@@ -24,8 +24,11 @@ data class AsignacionRepartos(
     val sinAsignar: List<Pedido>
 )
 
-// Repartidor que lleva el pedido según la regla, o null si no hay repartidores disponibles
+// Repartidor que lleva el pedido, o null si no hay repartidores disponibles
+// Si el pedido ya tiene un repartidor guardado (lo asignó el repositorio) se usa ese;
+// si no, se aplica la regla
 fun repartidorDe(pedido: Pedido, repartidores: List<Repartidor>): Repartidor? {
+    pedido.repartidor?.let { nombre -> repartidores.find { it.nombre == nombre }?.let { return it } }
     val disponibles = repartidores.filter { it.disponible }
     if (disponibles.isEmpty()) return null
     // floorMod: siempre da una posición válida, aunque el id fuera negativo

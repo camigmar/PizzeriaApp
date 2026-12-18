@@ -3,15 +3,27 @@ package com.example.pizzeriaapp.data
 import com.example.pizzeriaapp.logica.DatosEjemplo
 import com.example.pizzeriaapp.logica.ErrorGestion
 import com.example.pizzeriaapp.logica.Resultado
+import com.example.pizzeriaapp.logica.cambiosEntre
 import com.example.pizzeriaapp.logica.clienteConTelefono
+import com.example.pizzeriaapp.logica.detalleCambioEstado
+import com.example.pizzeriaapp.logica.detalleCancelado
+import com.example.pizzeriaapp.logica.detalleCreado
+import com.example.pizzeriaapp.logica.detalleEliminado
+import com.example.pizzeriaapp.logica.detalleRepartidor
+import com.example.pizzeriaapp.logica.historialDe
+import com.example.pizzeriaapp.logica.repartidorDe
 import com.example.pizzeriaapp.logica.motivoNoEditarPedido
 import com.example.pizzeriaapp.logica.motivoNoEliminarCliente
 import com.example.pizzeriaapp.logica.motivoNoEliminarPedido
 import com.example.pizzeriaapp.logica.validarDatosCliente
 import com.example.pizzeriaapp.modelo.Cliente
+import com.example.pizzeriaapp.modelo.EstadoPedido
+import com.example.pizzeriaapp.modelo.EventoPedido
 import com.example.pizzeriaapp.modelo.Pedido
 import com.example.pizzeriaapp.modelo.Producto
 import com.example.pizzeriaapp.modelo.Repartidor
+import com.example.pizzeriaapp.modelo.TipoEvento
+import com.example.pizzeriaapp.modelo.USUARIO_SISTEMA
 import com.example.pizzeriaapp.util.normalizarTelefono
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +32,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.LocalDateTime
+import java.util.concurrent.atomic.AtomicLong
 
 // Datos generales para el resumen de la pantalla principal
 data class ResumenGeneral(
@@ -35,13 +48,20 @@ data class ResumenGeneral(
 // después todo sale de la caché en memoria, sin volver a esperar
 // sincronizar() simula enviar los pedidos pendientes a un servidor (demoraSincronizacionMs) y
 // registra la hora con reloj (en las pruebas se usa un reloj fijo)
+// Registro de actividad: cada operación sobre un pedido deja un EventoPedido en eventos, con la
+// hora del reloj y el usuario de la sesión (o "Sistema" si no hay sesión o lo hizo un proceso automático)
+// historialDeEjemplo: si es true, los pedidos de ejemplo parten con su historial (creado y cambios de estado)
 class PizzeriaRepositorio(
     private val demoraMs: Long = 2000,
     private val demoraSincronizacionMs: Long = 1000,
-    private val reloj: () -> LocalDateTime = LocalDateTime::now
+    private val reloj: () -> LocalDateTime = LocalDateTime::now,
+    historialDeEjemplo: Boolean = true
 ) {
 
     private val clientesIniciales = DatosEjemplo.crearClientes()
+
+    // Repartidores del local (los mismos que muestra la pantalla de repartidores)
+    private val repartidores: List<Repartidor> = DatosEjemplo.repartidores
 
     // Clientes registrados: solo el repositorio los cambia, los demás los observan
     private val _clientes = MutableStateFlow(clientesIniciales)
@@ -50,6 +70,17 @@ class PizzeriaRepositorio(
     // Lista de pedidos: solo el repositorio la cambia, los demás la observan
     private val _pedidos = MutableStateFlow(DatosEjemplo.crearPedidosDelDia(clientesIniciales))
     val pedidos: StateFlow<List<Pedido>> = _pedidos.asStateFlow()
+
+    // Registro de actividad, en el orden en que ocurrió (el más antiguo primero)
+    // Los eventos de un pedido eliminado NO se borran: queda constancia de lo que pasó
+    private val _eventos = MutableStateFlow<List<EventoPedido>>(emptyList())
+    val eventos: StateFlow<List<EventoPedido>> = _eventos.asStateFlow()
+    private val siguienteEvento = AtomicLong(1)
+
+    // Nombre del usuario con la sesión abierta (null: nadie, los cambios quedan como "Sistema")
+    @Volatile
+    var usuarioActual: String? = null
+        private set
 
     // Algunos cambios tocan las dos listas (editar un cliente cambia sus pedidos):
     // todos los cambios pasan por este candado para que nunca se pisen entre hilos
@@ -69,6 +100,18 @@ class PizzeriaRepositorio(
     // Hora de la última sincronización (null: todavía no hubo ninguna)
     private val _ultimaSincronizacion = MutableStateFlow<LocalDateTime?>(null)
     val ultimaSincronizacion: StateFlow<LocalDateTime?> = _ultimaSincronizacion.asStateFlow()
+
+    init {
+        if (historialDeEjemplo) registrarHistorialDeEjemplo()
+    }
+
+    // Lo llama el login: desde ahora los eventos quedan a nombre de este usuario (null al cerrar sesión)
+    fun cambiarUsuario(nombre: String?) {
+        usuarioActual = nombre
+    }
+
+    // Eventos de un pedido, del más reciente al más antiguo (sirve aunque el pedido ya no exista)
+    fun historialDe(pedidoId: Long): List<EventoPedido> = historialDe(pedidoId, _eventos.value)
 
     // ---------- Lectura ----------
 
@@ -99,7 +142,7 @@ class PizzeriaRepositorio(
     // Repartidores del local, en el orden de DatosEjemplo
     suspend fun cargarRepartidores(): List<Repartidor> {
         esperarCargaInicial()
-        return DatosEjemplo.repartidores
+        return repartidores
     }
 
     // Pedido con ese id, o null si no existe
@@ -163,11 +206,13 @@ class PizzeriaRepositorio(
             val final = if (registrado == null || registrado === pedido.cliente) pedido else pedido.copiar(cliente = registrado)
             if (registrado == null) _clientes.value = _clientes.value + pedido.cliente
             _pedidos.value = _pedidos.value + final
+            registrar(final.id, TipoEvento.CREADO, detalleCreado(final))
         }
     }
 
     // Reemplaza el pedido con el mismo id, solo si sigue "En preparación"
     // El cliente, la fecha y el estado no cambian: se editan productos, tamaño, extras y entrega
+    // En el registro queda qué cambió (si no cambió nada, no se anota)
     fun editarPedido(editado: Pedido): Resultado<Pedido> = synchronized(candado) {
         val actuales = _pedidos.value
         val indice = actuales.indexOfFirst { it.id == editado.id }
@@ -183,23 +228,36 @@ class PizzeriaRepositorio(
             editado.tamano, editado.extras, editado.entrega
         )
         _pedidos.value = actuales.toMutableList().apply { set(indice, nuevo) }
+        val cambios = cambiosEntre(original, nuevo)
+        if (cambios.isNotEmpty()) registrar(nuevo.id, TipoEvento.EDITADO, cambios.joinToString(" · "))
         Resultado.Exito(nuevo)
     }
 
     // Elimina el pedido salvo que vaya "En camino"
+    // Sus eventos se conservan en el registro (más uno de "Eliminado"), para que quede constancia
     fun eliminarPedido(id: Long): Resultado<Unit> = synchronized(candado) {
         val pedido = buscarPedido(id) ?: return@synchronized Resultado.Error(ErrorGestion.PedidoNoExiste)
         motivoNoEliminarPedido(pedido)?.let { return@synchronized Resultado.Error(it) }
         _pedidos.value = _pedidos.value.filterNot { it.id == id }
+        registrar(id, TipoEvento.ELIMINADO, detalleEliminado(pedido))
         Resultado.Exito(Unit)
     }
 
     // Pasa el pedido a su siguiente estado
     // Devuelve false si no existe o si ya está en un estado final (Entregado o Cancelado)
+    // Al pasar a "En camino" se le asigna repartidor automáticamente (evento del "Sistema")
     fun avanzarEstado(id: Long): Boolean {
         return cambiarPedido(id) { pedido ->
-            val siguiente = pedido.estado.siguiente ?: return@cambiarPedido false
+            val antes = pedido.estado
+            val siguiente = antes.siguiente ?: return@cambiarPedido false
             pedido.cambiarEstado(siguiente)
+            registrar(id, TipoEvento.ESTADO_CAMBIADO, detalleCambioEstado(antes, siguiente))
+            if (siguiente == EstadoPedido.EN_CAMINO && pedido.repartidor == null) {
+                repartidorDe(pedido, repartidores)?.let { asignado ->
+                    pedido.asignarRepartidor(asignado.nombre)
+                    registrar(id, TipoEvento.REPARTIDOR_ASIGNADO, detalleRepartidor(null, asignado.nombre), USUARIO_SISTEMA)
+                }
+            }
             true
         }
     }
@@ -208,13 +266,32 @@ class PizzeriaRepositorio(
     // Devuelve false si no existe, si ya se entregó o si ya estaba cancelado
     fun cancelarPedido(id: Long): Boolean {
         return cambiarPedido(id) { pedido ->
-            if (pedido.estado.admiteCancelar) {
+            val antes = pedido.estado
+            if (antes.admiteCancelar) {
                 pedido.cancelar()
+                registrar(id, TipoEvento.CANCELADO, detalleCancelado(antes))
                 true
             } else {
                 false
             }
         }
+    }
+
+    // Asigna (o cambia) a mano el repartidor de un pedido pendiente
+    // Error si el pedido no existe, si ya terminó (entregado o cancelado) o si el repartidor no existe
+    fun asignarRepartidor(id: Long, nombre: String): Resultado<Pedido> = synchronized(candado) {
+        val actual = buscarPedido(id) ?: return@synchronized Resultado.Error(ErrorGestion.PedidoNoExiste)
+        if (!actual.estado.esPendiente) {
+            return@synchronized Resultado.Error(ErrorGestion.DatosInvalidos("El pedido ya está ${actual.estado}: no se le asigna repartidor"))
+        }
+        if (repartidores.none { it.nombre == nombre }) {
+            return@synchronized Resultado.Error(ErrorGestion.DatosInvalidos("No hay un repartidor llamado $nombre"))
+        }
+        if (actual.repartidor == nombre) return@synchronized Resultado.Exito(actual)
+        val anterior = actual.repartidor
+        cambiarPedido(id) { it.asignarRepartidor(nombre); true }
+        registrar(id, TipoEvento.REPARTIDOR_ASIGNADO, detalleRepartidor(anterior, nombre))
+        Resultado.Exito(buscarPedido(id)!!)
     }
 
     // ---------- Sincronización ----------
@@ -239,6 +316,30 @@ class PizzeriaRepositorio(
             if (!datosEnCache) {
                 delay(demoraMs)
                 datosEnCache = true
+            }
+        }
+    }
+
+    // Anota un evento en el registro; quien lo llama ya tiene el candado
+    // usuario: por defecto el de la sesión, o "Sistema" si no hay nadie
+    private fun registrar(pedidoId: Long, tipo: TipoEvento, detalle: String, usuario: String = usuarioActual ?: USUARIO_SISTEMA) {
+        val evento = EventoPedido(siguienteEvento.getAndIncrement(), pedidoId, tipo, detalle, reloj(), usuario)
+        _eventos.value = _eventos.value + evento
+    }
+
+    // Historial con que parten los pedidos de ejemplo: creado, cada cambio de estado hasta el actual
+    // y el repartidor de los que van en camino; todo hecho por el "Sistema" al abrir la app
+    private fun registrarHistorialDeEjemplo() = synchronized(candado) {
+        for (pedido in _pedidos.value) {
+            registrar(pedido.id, TipoEvento.CREADO, detalleCreado(pedido), USUARIO_SISTEMA)
+            var estado = EstadoPedido.EN_PREPARACION
+            while (estado != pedido.estado) {
+                val siguiente = estado.siguiente ?: break
+                registrar(pedido.id, TipoEvento.ESTADO_CAMBIADO, detalleCambioEstado(estado, siguiente), USUARIO_SISTEMA)
+                estado = siguiente
+            }
+            pedido.repartidor?.let {
+                registrar(pedido.id, TipoEvento.REPARTIDOR_ASIGNADO, detalleRepartidor(null, it), USUARIO_SISTEMA)
             }
         }
     }

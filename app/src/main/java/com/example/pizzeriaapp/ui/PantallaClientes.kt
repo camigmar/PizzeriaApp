@@ -24,12 +24,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.example.pizzeriaapp.logica.OrdenClientes
+import com.example.pizzeriaapp.logica.textoCantidad
 import com.example.pizzeriaapp.modelo.Cliente
 
 // Etiqueta de cada tarjeta para las pruebas instrumentadas (no se ve en pantalla)
 fun tagCliente(id: Long): String = "cliente_$id"
 
 // Lista de los clientes registrados; tocar uno abre su ficha para editarlo o eliminarlo
+// Búsqueda por nombre o teléfono (el teléfono se encuentra aunque se escriba con +56 o espacios)
+// y orden por nombre o por cantidad de pedidos; lo calcula el ViewModel (estado.clientesFiltrados)
 @Composable
 fun PantallaClientes(
     estado: EstadoPizzeria,
@@ -37,10 +41,13 @@ fun PantallaClientes(
     agregarCliente: () -> Unit,
     editarCliente: (Long) -> Unit,
     volver: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    buscar: (String) -> Unit = {},
+    ordenar: (OrdenClientes) -> Unit = {}
 ) {
     // Parte oculta y al abrir la pantalla pasa a visible: la lista aparece con Fade In
     val aparicion = remember { MutableTransitionState(false) }
+    val filtro = estado.filtroClientes
 
     // Al abrir la pantalla: se muestra la lista y se piden los clientes
     LaunchedEffect(Unit) {
@@ -56,7 +63,17 @@ fun PantallaClientes(
     ) {
         SubtituloPantalla("Toca un cliente para editarlo")
 
-        // weight(1f) deja este espacio entre el subtítulo y los botones;
+        CampoBusqueda(texto = filtro.busqueda, etiqueta = "Buscar por nombre o teléfono", alCambiar = buscar)
+        FilaOrdenClientes(orden = filtro.orden, ordenar = ordenar)
+        BarraResultados(
+            cantidad = estado.clientesFiltrados.size,
+            singular = "cliente",
+            plural = "clientes",
+            filtrando = filtro.activo,
+            alLimpiar = { buscar("") }
+        )
+
+        // weight(1f) deja este espacio entre los filtros y los botones;
         // el indicador y la lista comparten el lugar para que no salte al cambiar
         Box(modifier = Modifier.weight(1f)) {
             // Indicador mientras se cargan los clientes; se va rápido cuando llegan
@@ -72,14 +89,23 @@ fun PantallaClientes(
                 IndicadorCarga(mensaje = estado.mensaje)
             }
 
-            // Sin clientes (y sin carga): un mensaje en vez de una lista vacía
+            // Sin clientes, o ninguno coincide con la búsqueda: un mensaje en vez de una lista vacía
             androidx.compose.animation.AnimatedVisibility(
-                visible = estado.datosListos && !estado.cargando && estado.clientes.isEmpty(),
+                visible = estado.datosListos && !estado.cargando && estado.clientesFiltrados.isEmpty(),
                 enter = Animaciones.entrada(),
                 exit = Animaciones.salidaRapida(),
                 modifier = Modifier.align(Alignment.Center)
             ) {
-                SubtituloPantalla("Todavía no hay clientes. Agrega el primero.")
+                if (estado.clientes.isEmpty()) {
+                    MensajeListaVacia(titulo = "Todavía no hay clientes", detalle = "Agrega el primero con el botón de abajo.")
+                } else {
+                    MensajeListaVacia(
+                        titulo = "Ningún cliente coincide",
+                        detalle = "Revisa el nombre o el teléfono escrito.",
+                        textoBoton = "Limpiar búsqueda",
+                        alPresionar = { buscar("") }
+                    )
+                }
             }
 
             androidx.compose.animation.AnimatedVisibility(
@@ -91,10 +117,11 @@ fun PantallaClientes(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(Espacios.entreTarjetas)
                 ) {
-                    // Clave = id: al agregar o eliminar, solo esa tarjeta aparece o se desvanece
-                    items(estado.clientes, key = { it.id }) { cliente ->
+                    // Clave = id: al agregar, eliminar o filtrar, solo esa tarjeta aparece o se desvanece
+                    items(estado.clientesFiltrados, key = { it.cliente.id }) { (cliente, pedidos) ->
                         TarjetaCliente(
                             cliente = cliente,
+                            pedidos = pedidos,
                             alTocar = { editarCliente(cliente.id) },
                             modifier = Modifier
                                 .animateItem(
@@ -113,9 +140,9 @@ fun PantallaClientes(
     }
 }
 
-// Inicial en un círculo, nombre, teléfono, dirección y preferencias (si tiene)
+// Inicial en un círculo, nombre, teléfono, dirección, cantidad de pedidos y preferencias (si tiene)
 @Composable
-private fun TarjetaCliente(cliente: Cliente, alTocar: () -> Unit, modifier: Modifier = Modifier) {
+private fun TarjetaCliente(cliente: Cliente, pedidos: Int, alTocar: () -> Unit, modifier: Modifier = Modifier) {
     TarjetaPizzeria(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -142,6 +169,7 @@ private fun TarjetaCliente(cliente: Cliente, alTocar: () -> Unit, modifier: Modi
                 Text(text = cliente.nombre, style = MaterialTheme.typography.titleMedium)
                 TextoSecundario(cliente.contacto)
                 TextoSecundario(cliente.direccion)
+                TextoSecundario(textoCantidad(pedidos, "pedido", "pedidos"))
                 if (cliente.preferencias.isNotBlank()) {
                     Text(
                         text = "Prefiere: ${cliente.preferencias}",

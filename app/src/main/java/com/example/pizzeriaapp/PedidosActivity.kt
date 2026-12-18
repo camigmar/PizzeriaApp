@@ -1,5 +1,6 @@
 package com.example.pizzeriaapp
 
+import android.content.Intent
 import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
@@ -11,6 +12,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.remember
 import com.example.pizzeriaapp.logica.URI_PEDIDOS
 import com.example.pizzeriaapp.logica.aCsv
+import com.example.pizzeriaapp.logica.enlaceDePedido
 import com.example.pizzeriaapp.ui.MostrarAvisos
 import com.example.pizzeriaapp.ui.PantallaConVolver
 import com.example.pizzeriaapp.ui.PantallaPedidos
@@ -42,6 +44,13 @@ class PedidosActivity : ComponentActivity() {
                         editarPedido = { id -> startActivity(NuevoPedidoActivity.editar(this, id)) },
                         eliminarPedido = { id -> viewModel.eliminarPedido(id) },
                         avisar = viewModel::mostrarAviso,
+                        buscar = viewModel::buscarPedidos,
+                        alternarEstado = viewModel::alternarEstadoFiltro,
+                        alternarEntrega = viewModel::alternarEntregaFiltro,
+                        alternarRepartidor = viewModel::alternarRepartidorFiltro,
+                        ordenar = viewModel::ordenarPedidos,
+                        limpiarFiltros = viewModel::limpiarFiltrosPedidos,
+                        verDetalle = { id -> abrirDetalle(id) },
                         estado = viewModel.estado,
                         cargarPedidos = viewModel::cargarPedidos,
                         avanzarEstado = { id -> viewModel.avanzarEstado(id) },
@@ -53,6 +62,11 @@ class PedidosActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    // Abre el detalle del pedido (con su historial) usando el mismo enlace que las notificaciones
+    private fun abrirDetalle(id: Long) {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(enlaceDePedido(id)), this, DetalleEnlaceActivity::class.java))
     }
 
     // Consulta el provider como lo haría otra app (contentResolver.query), arma el CSV con la

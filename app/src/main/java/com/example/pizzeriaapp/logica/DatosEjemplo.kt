@@ -83,6 +83,11 @@ object DatosEjemplo {
         pedidos[2].cambiarEstado(EstadoPedido.EN_CAMINO)
         pedidos[4].cambiarEstado(EstadoPedido.LISTO)
         pedidos[4].cambiarEstado(EstadoPedido.EN_CAMINO)
+
+        // Los que van en camino ya tienen repartidor (el que da la regla de Repartos.kt)
+        pedidos.filter { it.estado == EstadoPedido.EN_CAMINO }.forEach {
+            it.asignarRepartidor(repartidorDe(it, repartidores)?.nombre)
+        }
         return pedidos
     }
 }

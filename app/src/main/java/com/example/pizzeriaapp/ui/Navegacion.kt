@@ -9,6 +9,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Menu
@@ -57,6 +58,7 @@ object Rutas {
     const val CLIENTE_NUEVO = "cliente_nuevo"
     const val CLIENTE_EDITAR = "cliente/{id}"
     const val PRODUCTOS = "productos"
+    const val ACTIVIDAD = "actividad"
 
     fun editarCliente(id: Long) = "cliente/$id"
 }
@@ -70,6 +72,7 @@ private fun tituloDe(ruta: String?): String = when (ruta) {
     Rutas.CLIENTE_NUEVO -> "Nuevo cliente"
     Rutas.CLIENTE_EDITAR -> "Editar cliente"
     Rutas.PRODUCTOS -> "Productos"
+    Rutas.ACTIVIDAD -> "Actividad"
     else -> "Inicio"
 }
 
@@ -211,6 +214,7 @@ private fun NavegacionPrincipal(
         OpcionMenu("Pedidos", Icons.Default.ShoppingCart, abrirPedidos),
         OpcionMenu("Nuevo pedido", Icons.Default.Add, abrirNuevoPedido),
         OpcionMenu("Repartidores", Icons.Default.LocationOn, abrirRepartidores),
+        OpcionMenu("Actividad", Icons.Default.DateRange) { navegarDesdeMenu(navController, Rutas.ACTIVIDAD) },
         // Versión que se invierte en idiomas de derecha a izquierda (la de Icons.Default está obsoleta)
         OpcionMenu("Productos", Icons.AutoMirrored.Filled.List) { navegarDesdeMenu(navController, Rutas.PRODUCTOS) }
     )
@@ -245,7 +249,8 @@ private fun NavegacionPrincipal(
                         verPedidos = abrirPedidos,
                         nuevoPedido = abrirNuevoPedido,
                         verClientes = { navController.navigate(Rutas.CLIENTES) },
-                        verRepartidores = abrirRepartidores
+                        verRepartidores = abrirRepartidores,
+                        verActividad = { navController.navigate(Rutas.ACTIVIDAD) { launchSingleTop = true } }
                     )
                 }
                 composable(Rutas.CLIENTES) {
@@ -254,6 +259,8 @@ private fun NavegacionPrincipal(
                         cargarClientes = viewModel::cargarClientes,
                         agregarCliente = { navController.navigate(Rutas.CLIENTE_NUEVO) { launchSingleTop = true } },
                         editarCliente = { id -> navController.navigate(Rutas.editarCliente(id)) { launchSingleTop = true } },
+                        buscar = viewModel::buscarClientes,
+                        ordenar = viewModel::ordenarClientes,
                         volver = { navController.popBackStack() }
                     )
                 }
@@ -266,6 +273,9 @@ private fun NavegacionPrincipal(
                 ) { entrada ->
                     val id = entrada.arguments?.getLong("id")
                     FichaCliente(viewModel, idCliente = id, cerrar = { navController.popBackStack() })
+                }
+                composable(Rutas.ACTIVIDAD) {
+                    PantallaActividad(estado = viewModel.estado, volver = { navController.popBackStack() })
                 }
                 composable(Rutas.PRODUCTOS) {
                     PantallaProductos(

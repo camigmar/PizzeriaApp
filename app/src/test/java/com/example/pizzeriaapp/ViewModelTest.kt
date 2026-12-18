@@ -3,11 +3,15 @@ package com.example.pizzeriaapp
 import com.example.pizzeriaapp.data.PizzeriaRepositorio
 import com.example.pizzeriaapp.logica.DatosEjemplo
 import com.example.pizzeriaapp.logica.ErrorGestion
+import com.example.pizzeriaapp.logica.OrdenClientes
+import com.example.pizzeriaapp.logica.OrdenPedidos
 import com.example.pizzeriaapp.modelo.Carta
 import com.example.pizzeriaapp.modelo.Cliente
 import com.example.pizzeriaapp.modelo.EstadoPedido
 import com.example.pizzeriaapp.modelo.Pedido
+import com.example.pizzeriaapp.modelo.PreferenciaEntrega
 import com.example.pizzeriaapp.modelo.TamanoPizza
+import com.example.pizzeriaapp.modelo.TipoEvento
 import com.example.pizzeriaapp.ui.DetallePedido
 import com.example.pizzeriaapp.ui.PizzeriaViewModel
 import kotlinx.coroutines.Dispatchers
@@ -342,5 +346,160 @@ class ViewModelTest {
         advanceTimeBy(2001)
         runCurrent()
         assertTrue(viewModel.estado.datosListos)
+    }
+
+    // ---------- Filtros y orden (calculados en el ViewModel) ----------
+
+    @Test
+    fun losFiltrosDePedidosSeAplicanYSeLimpian() = runTest(dispatcher) {
+        val viewModel = viewModelCargado()
+        assertEquals(5, viewModel.estado.pedidosFiltrados.size)
+
+        viewModel.alternarEstadoFiltro(EstadoPedido.EN_CAMINO)
+        assertEquals(2, viewModel.estado.pedidosFiltrados.size)
+        assertTrue(viewModel.estado.pedidosFiltrados.all { it.estado == EstadoPedido.EN_CAMINO })
+
+        viewModel.buscarPedidos("valentina")
+        assertEquals(listOf("Valentina Díaz"), viewModel.estado.pedidosFiltrados.map { it.cliente.nombre })
+
+        viewModel.ordenarPedidos(OrdenPedidos.MONTO)
+        viewModel.limpiarFiltrosPedidos()
+        assertEquals(5, viewModel.estado.pedidosFiltrados.size)
+        assertEquals(OrdenPedidos.MONTO, viewModel.estado.filtroPedidos.orden)   // el orden se mantiene
+        val totales = viewModel.estado.pedidosFiltrados.map { it.calcularTotal() }
+        assertEquals(totales.sortedDescending(), totales)
+    }
+
+    @Test
+    fun ningunPedidoCoincideDejaLaListaVaciaSinCaerse() = runTest(dispatcher) {
+        val viewModel = viewModelCargado()
+        viewModel.buscarPedidos("no existe nadie así")
+        assertTrue(viewModel.estado.pedidosFiltrados.isEmpty())
+        assertTrue(viewModel.estado.filtroPedidos.activo)
+        assertEquals(5, viewModel.estado.pedidos.size)
+    }
+
+    @Test
+    fun losFiltrosSeMantienenCuandoCambianLosPedidos() = runTest(dispatcher) {
+        val viewModel = viewModelCargado()
+        viewModel.alternarEstadoFiltro(EstadoPedido.EN_PREPARACION)
+        assertEquals(2, viewModel.estado.pedidosFiltrados.size)
+
+        // Un pedido nuevo (en preparación) entra solo a la lista filtrada, sin recargar
+        viewModel.agregarPedido(Pedido(Cliente("Pedro Lagos", "911112222", "", "Av. Sur 100"), listOf(Carta.margarita)))
+        runCurrent()
+        assertEquals(3, viewModel.estado.pedidosFiltrados.size)
+
+        // Al avanzar uno sale del filtro
+        viewModel.avanzarEstado(viewModel.estado.pedidosFiltrados.first().id)
+        runCurrent()
+        assertEquals(2, viewModel.estado.pedidosFiltrados.size)
+        assertEquals(setOf(EstadoPedido.EN_PREPARACION), viewModel.estado.filtroPedidos.estados)
+    }
+
+    @Test
+    fun filtrarPorRepartidorYOpcionesDisponibles() = runTest(dispatcher) {
+        val viewModel = viewModelCargado()
+        val opciones = viewModel.estado.repartidoresEnPedidos
+        assertTrue(opciones.isNotEmpty())
+        assertEquals(opciones.sorted(), opciones)
+
+        viewModel.alternarRepartidorFiltro(opciones.first())
+        assertTrue(viewModel.estado.pedidosFiltrados.all { it.repartidor == opciones.first() })
+        viewModel.alternarEntregaFiltro(PreferenciaEntrega.RETIRO)   // ninguno de ejemplo es retiro
+        assertTrue(viewModel.estado.pedidosFiltrados.isEmpty())
+        viewModel.alternarEntregaFiltro(PreferenciaEntrega.RETIRO)
+        assertTrue(viewModel.estado.pedidosFiltrados.isNotEmpty())
+    }
+
+    @Test
+    fun buscarYOrdenarClientes() = runTest(dispatcher) {
+        val viewModel = viewModelCargado()
+        assertEquals(5, viewModel.estado.clientesFiltrados.size)
+        assertEquals("Carla Rojas", viewModel.estado.clientesFiltrados.first().cliente.nombre)   // A–Z
+
+        // Teléfono de María (987654321) escrito con +56 y espacios
+        viewModel.buscarClientes("+56 9 8765 4321")
+        assertEquals(listOf("María Soto"), viewModel.estado.clientesFiltrados.map { it.cliente.nombre })
+
+        viewModel.buscarClientes("")
+        viewModel.agregarPedido(Pedido(viewModel.estado.clientes.first { it.nombre == "Juan Pérez" }, listOf(Carta.margarita)))
+        runCurrent()
+        viewModel.ordenarClientes(OrdenClientes.PEDIDOS)
+        assertEquals("Juan Pérez", viewModel.estado.clientesFiltrados.first().cliente.nombre)
+        assertEquals(2, viewModel.estado.clientesFiltrados.first().pedidos)
+    }
+
+    @Test
+    fun laListaFiltradaNoSeRecalculaSiNoCambiaNadaDeLoQueDepende() = runTest(dispatcher) {
+        val viewModel = viewModelCargado()
+        val antes = viewModel.estado.pedidosFiltrados
+        viewModel.mostrarAviso("Hola")          // cambia el estado, pero no los pedidos ni el filtro
+        viewModel.buscarClientes("maria")      // cambia otro filtro
+        assertTrue(antes === viewModel.estado.pedidosFiltrados)
+    }
+
+    // ---------- Historial y actividad en vivo ----------
+
+    @Test
+    fun elHistorialDelDetalleSeActualizaSoloAlCambiarElEstado() = runTest(dispatcher) {
+        val viewModel = viewModelCargado()
+        val id = viewModel.estado.pedidos.first { it.estado == EstadoPedido.EN_PREPARACION }.id
+        viewModel.cargarDetalle(id)
+        runCurrent()
+        assertEquals(listOf(TipoEvento.CREADO), viewModel.estado.historial.map { it.tipo })
+
+        // Otro lugar de la app (otra Activity) avanza el pedido en el repositorio compartido
+        repositorio.avanzarEstado(id)
+        runCurrent()
+
+        assertEquals(EstadoPedido.LISTO, (viewModel.estado.detalle as DetallePedido.Encontrado).pedido.estado)
+        assertEquals(TipoEvento.ESTADO_CAMBIADO, viewModel.estado.historial.first().tipo)   // más reciente primero
+        assertEquals("Pasó de En preparación a Listo", viewModel.estado.historial.first().detalle)
+    }
+
+    @Test
+    fun laActividadSeAgrupaPorDiaYSeActualizaSola() = runTest(dispatcher) {
+        val viewModel = viewModelCargado()
+        runCurrent()
+        val antes = viewModel.estado.actividad.sumOf { it.second.size }
+        assertTrue(antes > 0)
+
+        repositorio.cancelarPedido(viewModel.estado.pedidos.first { it.estado == EstadoPedido.LISTO }.id)
+        runCurrent()
+        assertEquals(antes + 1, viewModel.estado.actividad.sumOf { it.second.size })
+        assertEquals(TipoEvento.CANCELADO, viewModel.estado.actividad.first().second.first().tipo)
+    }
+
+    @Test
+    fun sinEventosLaActividadQuedaVacia() = runTest(dispatcher) {
+        val viewModel = PizzeriaViewModel(PizzeriaRepositorio(historialDeEjemplo = false))
+        runCurrent()
+        assertTrue(viewModel.estado.eventos.isEmpty())
+        assertTrue(viewModel.estado.actividad.isEmpty())
+        assertTrue(viewModel.estado.historial.isEmpty())
+    }
+
+    @Test
+    fun detalleDeUnIdInexistenteNoSeCae() = runTest(dispatcher) {
+        val viewModel = viewModelCargado()
+        viewModel.cargarDetalle(-5)
+        runCurrent()
+        assertEquals(DetallePedido.NoEncontrado, viewModel.estado.detalle)
+        assertTrue(viewModel.estado.historial.isEmpty())
+        viewModel.cargarDetalle(null)
+        assertEquals(DetallePedido.NoEncontrado, viewModel.estado.detalle)
+    }
+
+    @Test
+    fun asignarRepartidorDesdeElViewModelAvisa() = runTest(dispatcher) {
+        val viewModel = viewModelCargado()
+        val enCamino = viewModel.estado.pedidos.first { it.estado == EstadoPedido.EN_CAMINO }
+        val otro = listOf("Ana", "Luis", "Sofía").first { it != enCamino.repartidor }
+
+        assertTrue(viewModel.asignarRepartidor(enCamino.id, otro))
+        assertEquals("Pedido N° ${enCamino.id}: lo lleva $otro", viewModel.estado.aviso?.texto)
+        assertFalse(viewModel.asignarRepartidor(-1, otro))
+        assertEquals(ErrorGestion.PedidoNoExiste.mensaje, viewModel.estado.aviso?.texto)
     }
 }

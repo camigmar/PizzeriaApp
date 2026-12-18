@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.pizzeriaapp.logica.lineasDe
+import com.example.pizzeriaapp.modelo.EventoPedido
 import com.example.pizzeriaapp.modelo.Pedido
 import com.example.pizzeriaapp.util.formatearMonto
 
@@ -39,13 +40,14 @@ fun PantallaDetallePedido(
             if (estado.cargando) IndicadorCarga(mensaje = estado.mensaje)
         }
         DetallePedido.NoEncontrado -> PedidoNoEncontrado(volver, modifier)
-        is DetallePedido.Encontrado -> DetalleEncontrado(detalle.pedido, compartirPedido, volver, modifier)
+        is DetallePedido.Encontrado -> DetalleEncontrado(detalle.pedido, estado.historial, compartirPedido, volver, modifier)
     }
 }
 
 @Composable
 private fun DetalleEncontrado(
     pedido: Pedido,
+    historial: List<EventoPedido>,
     compartirPedido: (Pedido) -> Unit,
     volver: () -> Unit,
     modifier: Modifier
@@ -71,6 +73,13 @@ private fun DetalleEncontrado(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                pedido.repartidor?.let { repartidor ->
+                    Text(
+                        text = "Repartidor: $repartidor",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 EtiquetaEstado(estado = pedido.estado, modifier = Modifier.padding(top = 8.dp))
             }
         }
@@ -132,6 +141,11 @@ private fun DetalleEncontrado(
 
         // Mismo bloque de totales que el formulario de nuevo pedido
         BloqueTotales(TotalesPedido.de(pedido))
+
+        // Línea de tiempo del pedido (más reciente primero); se actualiza sola si cambia mientras se mira
+        TarjetaPizzeria(modifier = Modifier.fillMaxWidth()) {
+            HistorialPedido(eventos = historial, modifier = Modifier.padding(Espacios.tarjeta))
+        }
 
         BotonPrincipal(texto = "Compartir pedido", alPresionar = { compartirPedido(pedido) })
         BotonContorno(texto = "Volver", alPresionar = volver)

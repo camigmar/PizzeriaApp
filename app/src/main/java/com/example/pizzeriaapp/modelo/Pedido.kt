@@ -44,6 +44,15 @@ class Pedido(
     var estado: EstadoPedido = EstadoPedido.EN_PREPARACION
         private set
 
+    // Nombre del repartidor que lleva el pedido (null: todavía no tiene)
+    // Se asigna al pasar a "En camino" y se conserva al entregarlo, para poder filtrar por repartidor
+    var repartidor: String? = null
+        private set
+
+    fun asignarRepartidor(nombre: String?) {
+        repartidor = nombre
+    }
+
     // Suma de los precios de todos los productos más los recargos de las pizzas
     fun calcularSubtotal(): Double {
         return productos.sumOf { it.precio } + calcularRecargos()
@@ -146,6 +155,7 @@ class Pedido(
     fun copiar(cliente: Cliente = this.cliente): Pedido {
         val copia = Pedido(cliente, productos, notas, fecha, id, tamano, extras, entrega)
         copia.estado = estado
+        copia.repartidor = repartidor
         return copia
     }
 

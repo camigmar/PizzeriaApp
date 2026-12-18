@@ -2,6 +2,7 @@ package com.example.pizzeriaapp.ui
 
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,11 +35,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.example.pizzeriaapp.logica.OrdenPedidos
 import com.example.pizzeriaapp.logica.motivoNoEditarPedido
 import com.example.pizzeriaapp.logica.motivoNoEliminarPedido
 import com.example.pizzeriaapp.modelo.EstadoPedido
 import com.example.pizzeriaapp.modelo.Pedido
+import com.example.pizzeriaapp.modelo.PreferenciaEntrega
 
 // Etiquetas para encontrar la lista y cada tarjeta en las pruebas instrumentadas (no se ven en pantalla)
 const val TAG_LISTA_PEDIDOS = "lista_pedidos"
@@ -52,6 +56,9 @@ fun agruparPorEstado(pedidos: List<Pedido>): List<Pair<EstadoPedido, List<Pedido
 }
 
 // Lista de los pedidos del día, agrupada por estado con un encabezado por grupo
+// Arriba: búsqueda, contador "N pedidos", "Limpiar filtros" y un panel plegable con los filtros
+// (estado, entrega, repartidor) y el orden. Lo que se muestra es estado.pedidosFiltrados, que
+// calcula el ViewModel con logica/Filtros.kt: la pantalla no filtra ni ordena
 // Cada tarjeta: cliente, estado y acciones (avanzar, cancelar, editar, eliminar, compartir)
 // La pantalla solo muestra y avisa; las reglas (qué se puede hacer y cómo) están en el modelo,
 // en logica/Gestion.kt y en el repositorio. Las acciones llegan como lambdas desde PedidosActivity
@@ -68,7 +75,14 @@ fun PantallaPedidos(
     modifier: Modifier = Modifier,
     editarPedido: (Long) -> Unit = {},
     eliminarPedido: (Long) -> Unit = {},
-    avisar: (String) -> Unit = {}
+    avisar: (String) -> Unit = {},
+    buscar: (String) -> Unit = {},
+    alternarEstado: (EstadoPedido) -> Unit = {},
+    alternarEntrega: (PreferenciaEntrega) -> Unit = {},
+    alternarRepartidor: (String) -> Unit = {},
+    ordenar: (OrdenPedidos) -> Unit = {},
+    limpiarFiltros: () -> Unit = {},
+    verDetalle: (Long) -> Unit = {}
 ) {
     // Parte oculta y al abrir la pantalla pasa a visible: la lista aparece con Fade In
     val aparicion = remember { MutableTransitionState(false) }
@@ -77,6 +91,13 @@ fun PantallaPedidos(
     // rememberSaveable: el diálogo sigue abierto si se gira la pantalla
     var idACancelar by rememberSaveable { mutableStateOf<Long?>(null) }
     var idAEliminar by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    // Panel de filtros abierto o cerrado (los filtros en sí viven en el ViewModel)
+    var panelAbierto by rememberSaveable { mutableStateOf(false) }
+
+    // Se agrupa solo cuando cambia la lista filtrada, no en cada recomposición
+    val grupos = remember(estado.pedidosFiltrados) { agruparPorEstado(estado.pedidosFiltrados) }
+    val filtro = estado.filtroPedidos
 
     // Al abrir la pantalla: se muestra la lista y se piden los pedidos
     LaunchedEffect(Unit) {
@@ -92,7 +113,33 @@ fun PantallaPedidos(
     ) {
         SubtituloPantalla("Del día de hoy")
 
-        // weight(1f) deja este espacio entre el subtítulo y el botón;
+        CampoBusqueda(
+            texto = filtro.busqueda,
+            etiqueta = "Buscar por cliente, N° o producto",
+            alCambiar = buscar
+        )
+        Column {
+            BarraResultados(
+                cantidad = estado.pedidosFiltrados.size,
+                singular = "pedido",
+                plural = "pedidos",
+                filtrando = filtro.activo,
+                alLimpiar = limpiarFiltros,
+                panelAbierto = panelAbierto,
+                alAlternarPanel = { panelAbierto = !panelAbierto }
+            )
+            PanelFiltrosPedidos(
+                visible = panelAbierto,
+                filtro = filtro,
+                repartidores = estado.repartidoresEnPedidos,
+                alternarEstado = alternarEstado,
+                alternarEntrega = alternarEntrega,
+                alternarRepartidor = alternarRepartidor,
+                ordenar = ordenar
+            )
+        }
+
+        // weight(1f) deja este espacio entre los filtros y el botón;
         // el indicador y la lista comparten el lugar para que no salte al cambiar
         Box(modifier = Modifier.weight(1f)) {
             // Indicador mientras se cargan los pedidos; se va rápido cuando llegan
@@ -108,6 +155,28 @@ fun PantallaPedidos(
                 IndicadorCarga(mensaje = estado.mensaje)
             }
 
+            // Lista vacía: sin pedidos en el día, o ninguno coincide con la búsqueda y los filtros
+            androidx.compose.animation.AnimatedVisibility(
+                visible = estado.datosListos && !estado.cargando && estado.pedidosFiltrados.isEmpty(),
+                enter = Animaciones.entrada(),
+                exit = Animaciones.salidaRapida(),
+                modifier = Modifier.align(Alignment.Center)
+            ) {
+                if (estado.pedidos.isEmpty()) {
+                    MensajeListaVacia(
+                        titulo = "Todavía no hay pedidos",
+                        detalle = "Los pedidos nuevos aparecerán aquí."
+                    )
+                } else {
+                    MensajeListaVacia(
+                        titulo = "Ningún pedido coincide",
+                        detalle = "Prueba con otra búsqueda o quita algunos filtros.",
+                        textoBoton = "Limpiar filtros",
+                        alPresionar = limpiarFiltros
+                    )
+                }
+            }
+
             androidx.compose.animation.AnimatedVisibility(
                 visibleState = aparicion,
                 enter = Animaciones.entrada(),
@@ -119,7 +188,7 @@ fun PantallaPedidos(
                         .testTag(TAG_LISTA_PEDIDOS),
                     verticalArrangement = Arrangement.spacedBy(Espacios.entreTarjetas)
                 ) {
-                    agruparPorEstado(estado.pedidos).forEach { (estadoGrupo, pedidos) ->
+                    grupos.forEach { (estadoGrupo, pedidos) ->
                         item(key = "grupo_${estadoGrupo.name}") {
                             EncabezadoGrupo(
                                 texto = estadoGrupo.texto,
@@ -138,6 +207,7 @@ fun PantallaPedidos(
                                 alAvanzar = { avanzarEstado(pedido.id) },
                                 alCancelar = { idACancelar = pedido.id },
                                 alCompartir = { compartirPedido(pedido) },
+                                alVerDetalle = { verDetalle(pedido.id) },
                                 alEditar = {
                                     val motivo = motivoNoEditarPedido(pedido)
                                     if (motivo == null) editarPedido(pedido.id) else avisar(motivo.mensaje)
@@ -204,7 +274,8 @@ fun PantallaPedidos(
     }
 }
 
-// Tarjeta de un pedido: el cliente como título con Editar, Eliminar y Compartir, su estado y dos botones
+// Tarjeta de un pedido: el cliente como título (al tocarlo se abre el detalle) con Editar, Eliminar
+// y Compartir, su estado y dos botones
 // Avanzar y Cancelar se habilitan según el estado; Editar y Eliminar explican por qué no se puede
 @Composable
 private fun TarjetaPedido(
@@ -214,6 +285,7 @@ private fun TarjetaPedido(
     alCompartir: () -> Unit,
     alEditar: () -> Unit,
     alEliminar: () -> Unit,
+    alVerDetalle: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val nombre = pedido.cliente.nombre
@@ -225,10 +297,16 @@ private fun TarjetaPedido(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
+                // Tocar el nombre o el resumen abre el detalle con su historial
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(onClickLabel = "Ver detalle del pedido de $nombre", role = Role.Button, onClick = alVerDetalle)
+                ) {
                     Text(text = nombre, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = "N° ${pedido.id} · ${pedido.resumirProductos()}",
+                        text = "N° ${pedido.id} · ${pedido.resumirProductos()}" +
+                            (pedido.repartidor?.let { " · Lo lleva $it" } ?: ""),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2
